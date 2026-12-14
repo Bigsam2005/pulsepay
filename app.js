@@ -344,16 +344,56 @@ window.lockToVault = () => {
   });
 };
 
-window.fundWalletDemo = async () => {
-  await recordTransaction(
-    { balance: Number(profile.balance) + 2000 },
-    'Test Wallet Deposit',
-    'Instant Credit',
-    2000,
-    'credit'
-  );
-  showToast('₦2,000 added & saved to cloud!');
+window.openFundModal = () => {
+  document.getElementById('fundAmountInput').value = '';
+  document.getElementById('fundModal').classList.remove('hidden');
 };
+
+window.closeFundModal = () => {
+  document.getElementById('fundModal').classList.add('hidden');
+};
+
+window.setFundAmount = (amt) => {
+  document.getElementById('fundAmountInput').value = amt;
+};
+
+window.payWithPaystack = () => {
+  const amount = Number(document.getElementById('fundAmountInput').value);
+  if (!amount || amount < 100) return showToast('Enter at least ₦100');
+
+  const launch = () => {
+    closeFundModal();
+    const handler = window.PaystackPop.setup({
+      key: 'pk_test_c535c255fc3c061d09348fc5f15d4ce2d7cf3b26',
+      email: currentUser.email,
+      amount: amount * 100,
+      currency: 'NGN',
+      ref: 'PULSE_' + Date.now(),
+      callback: function (response) {
+        recordTransaction(
+          { balance: Number(profile.balance) + amount },
+          'Wallet Funded (Paystack)',
+          'Ref: ' + response.reference,
+          amount,
+          'credit'
+        );
+        showToast('🎉 ₦' + amount.toLocaleString() + ' added to wallet!');
+      },
+      onClose: function () {
+        showToast('Payment cancelled');
+      }
+    });
+    handler.openIframe();
+  };
+
+  if (window.PaystackPop) return launch();
+  showToast('Loading Paystack...');
+  const s = document.createElement('script');
+  s.src = ['https://', 'js.', 'paystack.', 'co/v1/inline.js'].join('');
+  s.onload = launch;
+  document.body.appendChild(s);
+};
+
 
 window.copyAcc = () => {
   navigator.clipboard?.writeText(profile?.referral_code || 'PULSE');
