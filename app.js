@@ -76,7 +76,7 @@ window.handleAuth = async () => {
 
     if (data.user) {
       const refCode = 'PULSE-' + Math.floor(100 + Math.random() * 900);
-      await supabase.from('profiles').insert({
+      await supabase.from('profiles').upsert({
         id: data.user.id,
         full_name: fullName,
         phone: phone,
