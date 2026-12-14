@@ -608,4 +608,11 @@ setInterval(async () => {
       const btn = document.createElement('button');
       btn.id = 'adminNavBtn';
       btn.textContent = 'Admin';
-                                             
+
+            btn.onclick = window.openAdminModal;
+      btn.style.cssText = 'padding:7px 10px;border-radius:10px;background:rgba(16,185,129,0.2);border:1px solid #10b981;color:#34d399;font-size:11px;font-weight:700;';
+      hdr.insertBefore(btn, hdr.lastElementChild);
+    }
+  }
+}, 2000);
+
