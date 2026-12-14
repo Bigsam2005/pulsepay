@@ -297,7 +297,7 @@ window.selectPlan = (idx) => {
 
 async function executeVtuPurchase(network, planId, planName, phone, price, pin) {
   showToast('⏳ Processing ' + network + ' ' + planName + '...');
-  const { data, error } = await supabase.functions.invoke('buy-data6', {
+  const { data, error } = await supabase.functions.invoke('buy-data', {
     body: { network, planId, planName, phone, amount: price, pin }
   });
 
