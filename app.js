@@ -74,18 +74,24 @@ window.handleAuth = async () => {
       return showToast(error.message);
     }
 
-    if (data.user) {
+        if (data.user) {
       const refCode = 'PULSE-' + Math.floor(100 + Math.random() * 900);
-            await supabase.from('profiles').update({
+      await new Promise(r => setTimeout(r, 800));
+      const { error: upErr } = await supabase.from('profiles').upsert({
+        id: data.user.id,
         full_name: fullName,
         phone: phone,
         pin: pin,
+        balance: 0,
+        vault: 0,
+        is_pro: false,
         referral_code: refCode
-      }).eq('id', data.user.id);
-      
-      showToast('🎉 Account created!');
+      }, { onConflict: 'id' });
+      if (upErr) showToast('PIN Save Error: ' + upErr.message);
+      else showToast('🎉 Account created!');
       await loadUserData(data.user);
-    }
+        }
+    
   } else {
     const { data, error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) {
