@@ -598,11 +598,11 @@ window.addNewPlanAdmin = async () => {
   openAdminModal();
 };
 
-setTimeout(async () => {
+async function initFounderAndPlans() {
   await fetchLivePlans();
   const { data } = await supabase.auth.getUser();
-  const email = data?.user?.email?.toLowerCase();
-  if (email && FOUNDER_EMAILS.includes(email) && !document.getElementById('adminNavBtn')) {
+  const email = (data?.user?.email || '').toLowerCase();
+  if (FOUNDER_EMAILS.includes(email) && !document.getElementById('adminNavBtn')) {
     const nav = document.querySelector('#mainApp nav');
     if (nav) {
       const btn = document.createElement('button');
@@ -613,7 +613,14 @@ setTimeout(async () => {
       nav.appendChild(btn);
     }
   }
-}, 1500);
+}
+
+supabase.auth.onAuthStateChange((event) => {
+  if (event === 'SIGNED_IN' || event === 'INITIAL_SESSION') {
+    setTimeout(initFounderAndPlans, 600);
+  }
+});
+
 
       
 
