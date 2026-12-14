@@ -376,8 +376,7 @@ window.payWithPaystack = () => {
   const launch = () => {
     closeFundModal();
     const handler = window.PaystackPop.setup({
-      key: 'key: 'pk_live_4dcfa36bf89d427256d9ff9114087a612e5b7adb',
-      ',
+      key: 'pk_live_4dcfa36bf89d427256d9ff9114087a612e5b7adb',
       email: currentUser.email,
       amount: amount * 100,
       currency: 'NGN',
