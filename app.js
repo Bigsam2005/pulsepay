@@ -425,18 +425,28 @@ supabase.auth.getSession().then(({ data: { session } }) => {
 // === PHASE 6: DYNAMIC PLANS (SME/CG/GIFTING/NIGHT) & FOUNDER ADMIN ===
 let livePlans = [];
 let selectedCategory = 'SME';
-const FOUNDER_EMAIL = 'sayo8352@gmail.com';
+const FOUNDER_EMAILS = ['sayo8352@gmail.com', 'doomkolu@gmail.com'];
 
 async function fetchLivePlans() {
-  const { data } = await supabase.from('data_plans').select('*').eq('active', true).order('regular_price', { ascending: true });
+  const { data, error } = await supabase
+    .from('data_plans')
+    .select('*')
+    .eq('active', true)
+    .order('regular_price', { ascending: true });
+  if (error) {
+    showToast('DB Plans Error: ' + error.message);
+    return;
+  }
   if (data && data.length) {
     livePlans = data;
+    selectedPlanIndex = 0;
     renderDynamicPlans();
   }
 }
 
 window.selectCategory = (cat) => {
   selectedCategory = cat;
+  selectedPlanIndex = 0;
   document.querySelectorAll('.cat-btn').forEach(b => {
     const active = b.dataset.cat === cat;
     b.style.borderColor = active ? '#10b981' : 'rgba(255,255,255,0.12)';
@@ -453,6 +463,7 @@ function renderDynamicPlans() {
     box.innerHTML = `<p style="grid-column:span 2;text-align:center;font-size:12px;color:#94a3b8;padding:12px;">No ${selectedCategory} plans for ${selectedNetwork} yet</p>`;
     return;
   }
+  if (selectedPlanIndex >= filtered.length) selectedPlanIndex = 0;
   box.innerHTML = filtered.map((p, idx) => {
     const price = profile?.is_pro ? p.pro_price : p.regular_price;
     const sel = idx === selectedPlanIndex;
@@ -478,6 +489,7 @@ window.selectNetwork = (net) => {
 
 const origOpenData = window.openDataModal;
 window.openDataModal = async () => {
+  selectedPlanIndex = 0;
   if (origOpenData) origOpenData();
   if (!document.getElementById('catTabsRow')) {
     const netGrid = document.querySelector('#dataModal .net-grid');
@@ -495,12 +507,13 @@ window.openDataModal = async () => {
   await fetchLivePlans();
 };
 
-window.confirmDataPurchase = () => {
+window.confirmDataPurchase = async () => {
   const phone = document.getElementById('phoneInput').value.trim();
   if (phone.length < 10) return showToast('Enter a valid phone number');
+  if (!livePlans.length) await fetchLivePlans();
   const filtered = livePlans.filter(p => p.network === selectedNetwork && p.category === selectedCategory);
-  const plan = filtered[selectedPlanIndex];
-  if (!plan) return showToast('Select a valid data plan');
+  const plan = filtered[selectedPlanIndex] || filtered[0];
+  if (!plan) return showToast('No active plan found for ' + selectedNetwork);
   const price = Number(profile.is_pro ? plan.pro_price : plan.regular_price);
   if (Number(profile.balance) < price) return showToast('Insufficient balance');
 
@@ -585,17 +598,14 @@ window.addNewPlanAdmin = async () => {
   openAdminModal();
 };
 
-setInterval(() => {
-  if (currentUser?.email === FOUNDER_EMAIL && !document.getElementById('adminNavBtn')) {
+setInterval(async () => {
+  if (document.getElementById('adminNavBtn')) return;
+  const { data } = await supabase.auth.getUser();
+  const email = data?.user?.email?.toLowerCase();
+  if (email && FOUNDER_EMAILS.includes(email)) {
     const hdr = document.querySelector('#mainApp header');
     if (hdr) {
       const btn = document.createElement('button');
       btn.id = 'adminNavBtn';
       btn.textContent = 'Admin';
-      btn.onclick = window.openAdminModal;
-      btn.style.cssText = 'padding:7px 10px;border-radius:10px;background:rgba(16,185,129,0.2);border:1px solid #10b981;color:#34d399;font-size:11px;font-weight:700;';
-      hdr.insertBefore(btn, hdr.lastElementChild);
-    }
-  }
-}, 1500);
-    
+                                             
