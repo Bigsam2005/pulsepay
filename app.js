@@ -615,9 +615,5 @@ setTimeout(async () => {
   }
 }, 1500);
 
-      nav.appendChild(btn);
-    }
-  }
-}, 2000);
-                      
+      
 
