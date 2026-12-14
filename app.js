@@ -641,6 +641,150 @@ window.showToast = (msg) => {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => t.classList.add('hidden'), 6500);
 };
+// === PHASE 8: AIRTIME & SPLIT DATA MODULES ===
+let airtimeNet = 'MTN';
+
+window.openAirtimeModal = () => {
+  let modal = document.getElementById('airtimeModal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'airtimeModal';
+    modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.85);display:flex;align-items:flex-end;justify-content:center;z-index:55;';
+    modal.innerHTML = `<div class="modal-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+        <h3 style="font-size:16px;font-weight:700;">Buy Airtime (2% Off Pro)</h3>
+        <button onclick="document.getElementById('airtimeModal').classList.add('hidden')" style="width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,0.1);border:none;color:#fff;">✕</button>
+      </div>
+      <div class="net-grid">
+        ${['MTN', 'Airtel', 'Glo', '9mobile'].map(n =>
+          `<button onclick="pickAirNet('${n}')" class="air-net-btn net-btn" data-net="${n}" style="${n === 'MTN' ? 'border-color:#10b981;color:#34d399;' : ''}">${n}</button>`
+        ).join('')}
+      </div>
+      <input id="airPhoneInput" type="tel" placeholder="Phone Number (e.g. 08123456789)" />
+      <div class="net-grid" style="margin-top:-4px;">
+        ${[100, 200, 500, 1000].map(a =>
+          `<button onclick="document.getElementById('airAmountInput').value=${a}" class="net-btn">₦${a}</button>`
+        ).join('')}
+      </div>
+      <input id="airAmountInput" type="number" inputmode="numeric" placeholder="Enter Amount (Min ₦50)" />
+      <button onclick="confirmAirtimePurchase()" class="pro-gradient" style="width:100%;padding:14px;">Buy Airtime</button>
+    </div>`;
+    document.body.appendChild(modal);
+  }
+  document.getElementById('airPhoneInput').value = profile?.phone || '';
+  document.getElementById('airAmountInput').value = '';
+  modal.classList.remove('hidden');
+};
+
+window.pickAirNet = (net) => {
+  airtimeNet = net;
+  document.querySelectorAll('.air-net-btn').forEach(b => {
+    const active = b.dataset.net === net;
+    b.style.borderColor = active ? '#10b981' : 'rgba(255,255,255,0.12)';
+    b.style.color = active ? '#34d399' : '#cbd5e1';
+  });
+};
+
+window.confirmAirtimePurchase = () => {
+  const phone = document.getElementById('airPhoneInput').value.trim();
+  const amount = Number(document.getElementById('airAmountInput').value);
+  if (phone.length < 10) return showToast('Enter a valid phone number');
+  if (!amount || amount < 50) return showToast('Minimum airtime is ₦50');
+  const charge = profile?.is_pro ? Math.ceil(amount * 0.98) : amount;
+  if (Number(profile.balance) < charge) return showToast('Insufficient wallet balance');
+
+  document.getElementById('airtimeModal').classList.add('hidden');
+  requestPin(`Buy ${airtimeNet} ₦${amount} Airtime (Pay ₦${charge})`, async () => {
+    const pin = document.getElementById('pinInput').value;
+    showToast('⏳ Sending ' + airtimeNet + ' ₦' + amount + ' airtime...');
+    const { data, error } = await supabase.functions.invoke('buy-airtime', {
+      body: { network: airtimeNet, phone, amount, pin }
+    });
+    if (error || !data?.success) {
+      let msg = data?.error || error?.message || 'Airtime failed';
+      try { if (error?.context) { const b = await error.context.json(); if (b?.error) msg = b.error; } } catch (_) {}
+      return showToast('❌ ' + msg);
+    }
+    profile.balance = data.newBalance;
+    await loadUserData(currentUser);
+    showToast('🎉 ₦' + amount + ' ' + airtimeNet + ' airtime sent to ' + phone + '!');
+  });
+};
+
+// --- SPLIT DATA (SEND TO MULTIPLE FRIENDS AT ONCE) ---
+window.openSplitDataModal = async () => {
+  if (!livePlans.length) await fetchLivePlans();
+  let modal = document.getElementById('splitModal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'splitModal';
+    modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.85);display:flex;align-items:flex-end;justify-content:center;z-index:55;';
+    modal.innerHTML = `<div class="modal-box" style="max-height:88vh;overflow-y:auto;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <h3 style="font-size:16px;font-weight:700;">👥 Split Data (Group Send)</h3>
+        <button onclick="document.getElementById('splitModal').classList.add('hidden')" style="width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,0.1);border:none;color:#fff;">✕</button>
+      </div>
+      <p style="font-size:11px;color:#94a3b8;margin-bottom:10px;">Send the same bundle to 2–3 friends in 1 tap!</p>
+      <select id="splitPlanSelect" style="width:100%;background:#090d16;border:1px solid rgba(255,255,255,0.15);color:#fff;padding:12px;border-radius:12px;margin-bottom:10px;font-size:13px;"></select>
+      <input id="splitPhone1" type="tel" placeholder="Friend 1 Phone (Required)" style="margin:4px 0 8px;" />
+      <input id="splitPhone2" type="tel" placeholder="Friend 2 Phone (Required)" style="margin:4px 0 8px;" />
+      <input id="splitPhone3" type="tel" placeholder="Friend 3 Phone (Optional)" style="margin:4px 0 12px;" />
+      <button onclick="confirmSplitData()" class="pro-gradient" style="width:100%;padding:14px;">Pay &amp; Split Data</button>
+    </div>`;
+    document.body.appendChild(modal);
+  }
+  const sel = document.getElementById('splitPlanSelect');
+  sel.innerHTML = (livePlans || []).map(p => {
+    const pr = profile?.is_pro ? p.pro_price : p.regular_price;
+    return `<option value="${p.id}">${p.network} ${p.name} (${p.category}) — ₦${pr} each</option>`;
+  }).join('');
+  modal.classList.remove('hidden');
+};
+
+window.confirmSplitData = () => {
+  const planId = document.getElementById('splitPlanSelect').value;
+  const plan = livePlans.find(p => p.id === planId);
+  if (!plan) return showToast('Select a data plan');
+  const phones = ['splitPhone1', 'splitPhone2', 'splitPhone3']
+    .map(id => document.getElementById(id).value.trim())
+    .filter(p => p.length >= 10);
+  if (phones.length < 2) return showToast('Enter at least 2 valid phone numbers');
+
+  const unitPrice = Number(profile?.is_pro ? plan.pro_price : plan.regular_price);
+  const totalCost = unitPrice * phones.length;
+  if (Number(profile.balance) < totalCost) return showToast(`Need ₦${totalCost} for ${phones.length} recipients`);
+
+  document.getElementById('splitModal').classList.add('hidden');
+  requestPin(`Split ${plan.network} ${plan.name} x${phones.length} (₦${totalCost})`, async () => {
+    const pin = document.getElementById('pinInput').value;
+    let sent = 0;
+    for (const ph of phones) {
+      showToast(`⏳ Sending (${sent + 1}/${phones.length}) to ${ph}...`);
+      const { data, error } = await supabase.functions.invoke('buy-data', {
+        body: { network: plan.network, planId: plan.id, planName: plan.name, phone: ph, amount: unitPrice, pin }
+      });
+      if (error || !data?.success) {
+        let msg = data?.error || error?.message || 'Stopped';
+        try { if (error?.context) { const b = await error.context.json(); if (b?.error) msg = b.error; } } catch (_) {}
+        return showToast(`❌ Sent ${sent}/${phones.length}: ${msg}`);
+      }
+      sent++;
+      profile.balance = data.newBalance;
+    }
+    await loadUserData(currentUser);
+    showToast(`🎉 Split complete! ${plan.name} sent to all ${sent} numbers!`);
+  });
+};
+
+// Wire home grid Airtime & Split Data buttons automatically
+setTimeout(() => {
+  document.querySelectorAll('#mainApp .srv-card').forEach(btn => {
+    const txt = btn.textContent || '';
+    if (txt.includes('Airtime')) btn.onclick = window.openAirtimeModal;
+    if (txt.includes('Split Data')) btn.onclick = window.openSplitDataModal;
+  });
+}, 800);
+    
   
       
 
