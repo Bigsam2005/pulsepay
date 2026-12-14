@@ -791,6 +791,40 @@ setInterval(() => {
     txList.innerHTML = '<p style="text-align:center;color:#94a3b8;font-size:12px;padding:18px;">No transactions yet. Tap "+ Add Money" to get started!</p>';
   }
 }, 1000);
+// === DYNAMIC 1-TAP REBUY (SYNCED WITH LIVE DATA_PLANS) ===
+function syncQuickRebuyCard() {
+  const rebuyPlan = (livePlans || []).find(
+    p => p.network === 'MTN' && p.name.toLowerCase().includes('2gb')
+  );
+  const priceEl = document.getElementById('rebuyPriceText');
+  if (priceEl) {
+    const livePrice = rebuyPlan
+      ? (profile?.is_pro ? rebuyPlan.pro_price : rebuyPlan.regular_price)
+      : (profile?.is_pro ? 840 : 900);
+    priceEl.textContent = '₦' + livePrice;
+  }
+}
+
+setInterval(syncQuickRebuyCard, 1500);
+
+window.quickRebuy = async () => {
+  if (!livePlans.length) await fetchLivePlans();
+  const rebuyPlan = (livePlans || []).find(
+    p => p.network === 'MTN' && p.name.toLowerCase().includes('2gb')
+  );
+  const price = rebuyPlan
+    ? Number(profile?.is_pro ? rebuyPlan.pro_price : rebuyPlan.regular_price)
+    : (profile?.is_pro ? 840 : 900);
+  const planId = rebuyPlan ? rebuyPlan.id : 'mtn-2gb';
+  const planName = rebuyPlan ? rebuyPlan.name : '2GB SME';
+
+  if (Number(profile.balance) < price) return showToast('Insufficient balance');
+  requestPin(`1-Tap Rebuy: MTN ${planName} (₦${price})`, async () => {
+    const pin = document.getElementById('pinInput').value;
+    await executeVtuPurchase('MTN', planId, planName, profile.phone, price, pin);
+  });
+};
+
 
     
   
