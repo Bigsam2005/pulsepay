@@ -1,12 +1,7 @@
-let supabase = null;
-const SUPABASE_URL = 'https://heslbxkglfmheyldshbo.supabase.co';
-const SUPABASE_KEY = 'sb_publishable_s-olTQcQ6wsILIVOD_lhKA_x4Pcbseo';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+const supabase = createClient('https://heslbxkglfmheyldshbo.supabase.co', 'sb_publishable_s-olTQcQ6wsILIVOD_lhKA_x4Pcbseo');
+function initSupabase() {}
 
-function initSupabase() {
-  if (window.supabase && !supabase) {
-    supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-  }
-}
 
 
 let authMode = 'login';
