@@ -321,7 +321,7 @@ window.confirmDataPurchase = () => {
   const phone = document.getElementById('phoneInput').value.trim();
   if (phone.length < 10) return showToast('Enter a valid phone number');
   const plan = dataCatalog[selectedNetwork][selectedPlanIndex];
-  const price = profile.is_pro ? plan.pro : plan.std;
+  const price = profile.is_pro ? plan.pro : plan.regular;
   if (Number(profile.balance) < price) return showToast('Insufficient balance');
 
   closeDataModal();
