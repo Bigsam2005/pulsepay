@@ -102,9 +102,25 @@ window.handleAuth = async () => {
 
 async function loadUserData(user) {
   currentUser = user;
-  const { data: prof } = await supabase.from('profiles').select('*').eq('id', user.id).single();
-  if (!prof) return showToast('Profile not found');
+  let { data: prof } = await supabase.from('profiles').select('*').eq('id', user.id).maybeSingle();
+  
+  if (!prof) {
+    const refCode = 'PULSE-' + Math.floor(100 + Math.random() * 900);
+    const { data: created, error } = await supabase.from('profiles').upsert({
+      id: user.id,
+      full_name: user.email.split('@')[0],
+      phone: '08000000000',
+      pin: '1234',
+      balance: 0,
+      vault: 0,
+      is_pro: false,
+      referral_code: refCode
+    }).select().single();
+    if (error) return showToast('DB Error: ' + error.message);
+    prof = created;
+  }
   profile = prof;
+  
 
   const { data: txs } = await supabase
     .from('transactions')
