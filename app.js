@@ -784,6 +784,14 @@ setTimeout(() => {
     if (txt.includes('Split Data')) btn.onclick = window.openSplitDataModal;
   });
 }, 800);
+// === POLISH EMPTY TRANSACTION TEXT FOR LAUNCH ===
+setInterval(() => {
+  const txList = document.getElementById('txList');
+  if (txList && txList.textContent.includes('Test Fund')) {
+    txList.innerHTML = '<p style="text-align:center;color:#94a3b8;font-size:12px;padding:18px;">No transactions yet. Tap "+ Add Money" to get started!</p>';
+  }
+}, 1000);
+
     
   
       
