@@ -544,9 +544,10 @@ window.openAdminModal = async () => {
         <input id="npNet" placeholder="Network (MTN)" style="margin:0;padding:9px;font-size:12px;" />
         <input id="npCat" placeholder="Category (SME)" style="margin:0;padding:9px;font-size:12px;" />
         <input id="npName" placeholder="Plan (10GB SME)" style="margin:0;padding:9px;font-size:12px;" />
+        <input id="npVal" placeholder="Validity (30 Days)" style="margin:0;padding:9px;font-size:12px;" />
         <input id="npCode" placeholder="CK Code (10000.01)" style="margin:0;padding:9px;font-size:12px;" />
         <input id="npReg" type="number" placeholder="Regular ₦" style="margin:0;padding:9px;font-size:12px;" />
-        <input id="npPro" type="number" placeholder="Pro ₦" style="margin:0;padding:9px;font-size:12px;" />
+        <input id="npPro" type="number" placeholder="Pro ₦" style="margin:0;padding:9px;font-size:12px;grid-column:span 2;" />
       </div>
       <button onclick="addNewPlanAdmin()" class="pro-gradient" style="width:100%;padding:10px;margin-bottom:14px;">+ Add Live Data Plan</button>
       <div id="admPlansList" style="display:flex;flex-direction:column;gap:8px;"></div>
@@ -567,21 +568,24 @@ window.openAdminModal = async () => {
   document.getElementById('admRev').textContent = '₦' + totalVol.toLocaleString();
 
   document.getElementById('admPlansList').innerHTML = (plans || []).map(p => `
-    <div style="background:#090d16;padding:10px;border-radius:12px;display:flex;justify-content:space-between;align-items:center;gap:6px;">
-      <div style="font-size:11px;"><b>${p.network} ${p.name}</b><br><span style="color:#94a3b8;">${p.category} • ${p.vendor_code}</span></div>
+    <div style="background:#090d16;padding:10px;border-radius:12px;">
+      <div style="font-size:11px;margin-bottom:6px;"><b>${p.network} ${p.name}</b> <span style="color:#94a3b8;">(${p.category} • ${p.vendor_code})</span></div>
       <div style="display:flex;align-items:center;gap:4px;">
-        <input id="reg_${p.id}" type="number" value="${p.regular_price}" style="width:58px;margin:0;padding:6px;font-size:11px;" />
-        <input id="pro_${p.id}" type="number" value="${p.pro_price}" style="width:58px;margin:0;padding:6px;font-size:11px;" />
+        <input id="val_${p.id}" type="text" value="${p.validity || '30 Days'}" placeholder="Days" style="flex:1;min-width:65px;margin:0;padding:6px;font-size:11px;" />
+        <input id="reg_${p.id}" type="number" value="${p.regular_price}" placeholder="Reg" style="width:54px;margin:0;padding:6px;font-size:11px;" />
+        <input id="pro_${p.id}" type="number" value="${p.pro_price}" placeholder="Pro" style="width:54px;margin:0;padding:6px;font-size:11px;" />
         <button onclick="savePlanPrice('${p.id}')" style="padding:6px 8px;border-radius:8px;background:#10b981;border:none;color:#fff;font-size:11px;font-weight:700;">Save</button>
       </div>
     </div>`).join('');
 };
 
 window.savePlanPrice = async (id) => {
+  const validity = document.getElementById('val_' + id).value.trim() || '30 Days';
   const reg = Number(document.getElementById('reg_' + id).value);
   const pro = Number(document.getElementById('pro_' + id).value);
-  await supabase.from('data_plans').update({ regular_price: reg, pro_price: pro }).eq('id', id);
-  showToast('✅ Price updated live!');
+  const { error } = await supabase.from('data_plans').update({ validity, regular_price: reg, pro_price: pro }).eq('id', id);
+  if (error) return showToast('❌ ' + error.message);
+  showToast('✅ Price & days updated!');
   fetchLivePlans();
 };
 
@@ -589,14 +593,18 @@ window.addNewPlanAdmin = async () => {
   const network = document.getElementById('npNet').value.trim();
   const category = document.getElementById('npCat').value.trim() || 'SME';
   const name = document.getElementById('npName').value.trim();
+  const validity = document.getElementById('npVal').value.trim() || '30 Days';
   const vendor_code = document.getElementById('npCode').value.trim();
   const regular_price = Number(document.getElementById('npReg').value);
   const pro_price = Number(document.getElementById('npPro').value);
   if (!network || !name || !vendor_code || !regular_price) return showToast('Fill all plan fields');
-  await supabase.from('data_plans').insert({ network, category, name, vendor_code, regular_price, pro_price: pro_price || regular_price });
+  const { error } = await supabase.from('data_plans').insert({ network, category, name, validity, vendor_code, regular_price, pro_price: pro_price || regular_price });
+  if (error) return showToast('❌ ' + error.message);
   showToast('🎉 New plan added!');
   openAdminModal();
 };
+
+
 
 async function initFounderAndPlans() {
   await fetchLivePlans();
