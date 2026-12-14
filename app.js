@@ -629,6 +629,18 @@ supabase.auth.onAuthStateChange((event) => {
   }
 });
 
-
+// === UPGRADED READABLE TOAST (6.5s + LARGER MULTI-LINE) ===
+let toastTimer;
+window.showToast = (msg) => {
+  const t = document.getElementById('toast');
+  if (!t) return;
+  t.textContent = msg;
+  t.style.cssText = 'position:fixed;top:18px;left:50%;transform:translateX(-50%);background:#1e293b;border:1.5px solid #10b981;color:#fff;padding:14px 20px;border-radius:18px;font-size:14px;font-weight:600;line-height:1.4;max-width:90vw;width:max-content;white-space:normal;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,0.6);z-index:99;';
+  t.classList.remove('hidden');
+  t.onclick = () => t.classList.add('hidden');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.add('hidden'), 6500);
+};
+  
       
 
