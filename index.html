@@ -131,5 +131,65 @@
       <div id="txList"></div>
     </section>
 
-    <nav>
+        <nav>
+      <button style="color:#34d399;"><span>🏠</span><span>Home</span></button>
+      <button onclick="toggleProStatus()"><span>👑</span><span>PulsePro</span></button>
+      <button onclick="copyAcc()"><span>🎁</span><span>Earn</span></button>
+      <button onclick="logoutUser()"><span>🚪</span><span>Exit</span></button>
+    </nav>
+  </div>
+
+  <div id="fundModal" class="hidden">
+    <div class="modal-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+        <h3 style="font-size:16px;font-weight:700;">Fund PulsePay Wallet</h3>
+        <button onclick="closeFundModal()" style="width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,0.1);border:none;color:#fff;">✕</button>
+      </div>
+      <div class="net-grid">
+        <button onclick="setFundAmount(500)" class="net-btn">₦500</button>
+        <button onclick="setFundAmount(1000)" class="net-btn">₦1,000</button>
+        <button onclick="setFundAmount(2000)" class="net-btn">₦2,000</button>
+        <button onclick="setFundAmount(5000)" class="net-btn">₦5,000</button>
+      </div>
+      <input id="fundAmountInput" type="number" inputmode="numeric" placeholder="Enter Amount (Min ₦100)" />
+      <button onclick="payWithPaystack()" class="pro-gradient" style="width:100%;padding:14px;">Pay with Paystack</button>
+    </div>
+  </div>
+
+  <div id="dataModal" class="hidden">
+    <div class="modal-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+        <h3 style="font-size:16px;font-weight:700;">Buy Mobile Data</h3>
+        <button onclick="closeDataModal()" style="width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,0.1);border:none;color:#fff;">✕</button>
+      </div>
+      <div class="net-grid">
+        <button onclick="selectNetwork('MTN')" class="net-btn" data-net="MTN" style="border-color:#10b981;color:#34d399;">MTN</button>
+        <button onclick="selectNetwork('Airtel')" class="net-btn" data-net="Airtel">Airtel</button>
+        <button onclick="selectNetwork('Glo')" class="net-btn" data-net="Glo">Glo</button>
+        <button onclick="selectNetwork('9mobile')" class="net-btn" data-net="9mobile">9mobile</button>
+      </div>
+      <input id="phoneInput" type="tel" placeholder="Phone Number" />
+      <div id="plansContainer"></div>
+      <button onclick="confirmDataPurchase()" class="pro-gradient" style="width:100%;padding:14px;">Pay Securely</button>
+    </div>
+  </div>
+
+  <div id="pinModal" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,0.85);display:flex;align-items:center;justify-content:center;padding:20px;z-index:55;">
+    <div style="background:#111827;border:1px solid rgba(255,255,255,0.12);border-radius:24px;padding:24px;width:100%;max-width:340px;text-align:center;">
+      <h3 style="font-size:16px;font-weight:700;">Confirm Transaction</h3>
+      <p id="pinSummary" style="font-size:12px;color:#94a3b8;margin-top:6px;">Enter your 4-digit PIN</p>
+      <input id="pinInput" type="password" maxlength="4" inputmode="numeric" placeholder="••••" style="text-align:center;font-size:22px;letter-spacing:10px;margin:16px 0;" />
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <button onclick="closePinModal()" style="padding:12px;border-radius:12px;border:1px solid rgba(255,255,255,0.15);background:transparent;color:#cbd5e1;">Cancel</button>
+        <button onclick="verifyAndExecute()" class="pro-gradient" style="padding:12px;">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="hidden">Notification</div>
+  <script src="https://paystack.co"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
+
       
