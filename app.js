@@ -422,3 +422,180 @@ initSupabase();
 supabase.auth.getSession().then(({ data: { session } }) => {
   if (session?.user) loadUserData(session.user);
 });
+// === PHASE 6: DYNAMIC PLANS (SME/CG/GIFTING/NIGHT) & FOUNDER ADMIN ===
+let livePlans = [];
+let selectedCategory = 'SME';
+const FOUNDER_EMAIL = 'sayo8352@gmail.com';
+
+async function fetchLivePlans() {
+  const { data } = await supabase.from('data_plans').select('*').eq('active', true).order('regular_price', { ascending: true });
+  if (data && data.length) {
+    livePlans = data;
+    renderDynamicPlans();
+  }
+}
+
+window.selectCategory = (cat) => {
+  selectedCategory = cat;
+  document.querySelectorAll('.cat-btn').forEach(b => {
+    const active = b.dataset.cat === cat;
+    b.style.borderColor = active ? '#10b981' : 'rgba(255,255,255,0.12)';
+    b.style.color = active ? '#34d399' : '#cbd5e1';
+  });
+  renderDynamicPlans();
+};
+
+function renderDynamicPlans() {
+  const box = document.getElementById('plansContainer');
+  if (!box || !livePlans.length) return;
+  const filtered = livePlans.filter(p => p.network === selectedNetwork && p.category === selectedCategory);
+  if (!filtered.length) {
+    box.innerHTML = `<p style="grid-column:span 2;text-align:center;font-size:12px;color:#94a3b8;padding:12px;">No ${selectedCategory} plans for ${selectedNetwork} yet</p>`;
+    return;
+  }
+  box.innerHTML = filtered.map((p, idx) => {
+    const price = profile?.is_pro ? p.pro_price : p.regular_price;
+    const sel = idx === selectedPlanIndex;
+    return `<button onclick="pickDynamicPlan(${idx})" style="padding:12px 10px;border-radius:14px;text-align:left;border:1px solid ${sel ? '#10b981' : 'rgba(255,255,255,0.1)'};background:${sel ? 'rgba(16,185,129,0.15)' : '#090d16'};color:#fff;">
+      <div style="font-size:13px;font-weight:700;">${p.name}</div>
+      <div style="font-size:10px;color:#94a3b8;">${p.validity}</div>
+      <div style="font-size:13px;font-weight:800;color:#34d399;margin-top:4px;">₦${price}</div>
+    </button>`;
+  }).join('');
+}
+
+window.pickDynamicPlan = (idx) => {
+  selectedPlanIndex = idx;
+  renderDynamicPlans();
+};
+
+const origSelectNet = window.selectNetwork;
+window.selectNetwork = (net) => {
+  if (origSelectNet) origSelectNet(net);
+  selectedPlanIndex = 0;
+  renderDynamicPlans();
+};
+
+const origOpenData = window.openDataModal;
+window.openDataModal = async () => {
+  if (origOpenData) origOpenData();
+  if (!document.getElementById('catTabsRow')) {
+    const netGrid = document.querySelector('#dataModal .net-grid');
+    if (netGrid) {
+      const row = document.createElement('div');
+      row.id = 'catTabsRow';
+      row.className = 'net-grid';
+      row.style.marginTop = '-6px';
+      row.innerHTML = ['SME', 'Corporate Gifting', 'Gifting', 'Night'].map(c =>
+        `<button onclick="selectCategory('${c}')" class="cat-btn" data-cat="${c}" style="padding:8px 2px;border-radius:10px;font-size:10px;font-weight:700;border:1px solid ${c === selectedCategory ? '#10b981' : 'rgba(255,255,255,0.12)'};background:rgba(255,255,255,0.05);color:${c === selectedCategory ? '#34d399' : '#cbd5e1'};">${c === 'Corporate Gifting' ? 'Corp. Gift' : c}</button>`
+      ).join('');
+      netGrid.after(row);
+    }
+  }
+  await fetchLivePlans();
+};
+
+window.confirmDataPurchase = () => {
+  const phone = document.getElementById('phoneInput').value.trim();
+  if (phone.length < 10) return showToast('Enter a valid phone number');
+  const filtered = livePlans.filter(p => p.network === selectedNetwork && p.category === selectedCategory);
+  const plan = filtered[selectedPlanIndex];
+  if (!plan) return showToast('Select a valid data plan');
+  const price = Number(profile.is_pro ? plan.pro_price : plan.regular_price);
+  if (Number(profile.balance) < price) return showToast('Insufficient balance');
+
+  closeDataModal();
+  requestPin(`Buy ${plan.network} ${plan.name} (₦${price})`, async () => {
+    const pin = document.getElementById('pinInput').value;
+    await executeVtuPurchase(plan.network, plan.id, plan.name, phone, price, pin);
+  });
+};
+
+window.openAdminModal = async () => {
+  let modal = document.getElementById('adminModal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'adminModal';
+    modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.85);display:flex;align-items:flex-end;justify-content:center;z-index:55;';
+    modal.innerHTML = `<div class="modal-box" style="max-height:88vh;overflow-y:auto;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+        <h3 style="font-size:16px;font-weight:700;color:#34d399;">Founder Admin Panel</h3>
+        <button onclick="document.getElementById('adminModal').classList.add('hidden')" style="width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,0.1);border:none;color:#fff;">✕</button>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px;text-align:center;">
+        <div style="background:#090d16;padding:10px;border-radius:14px;"><p style="font-size:10px;color:#94a3b8;">MEMBERS</p><p id="admUsers" style="font-size:16px;font-weight:800;">0</p></div>
+        <div style="background:#090d16;padding:10px;border-radius:14px;"><p style="font-size:10px;color:#94a3b8;">WALLETS</p><p id="admWallets" style="font-size:13px;font-weight:800;color:#34d399;">₦0</p></div>
+        <div style="background:#090d16;padding:10px;border-radius:14px;"><p style="font-size:10px;color:#94a3b8;">REVENUE</p><p id="admRev" style="font-size:13px;font-weight:800;color:#60a5fa;">₦0</p></div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;">
+        <input id="npNet" placeholder="Network (MTN)" style="margin:0;padding:9px;font-size:12px;" />
+        <input id="npCat" placeholder="Category (SME)" style="margin:0;padding:9px;font-size:12px;" />
+        <input id="npName" placeholder="Plan (10GB SME)" style="margin:0;padding:9px;font-size:12px;" />
+        <input id="npCode" placeholder="CK Code (10000.01)" style="margin:0;padding:9px;font-size:12px;" />
+        <input id="npReg" type="number" placeholder="Regular ₦" style="margin:0;padding:9px;font-size:12px;" />
+        <input id="npPro" type="number" placeholder="Pro ₦" style="margin:0;padding:9px;font-size:12px;" />
+      </div>
+      <button onclick="addNewPlanAdmin()" class="pro-gradient" style="width:100%;padding:10px;margin-bottom:14px;">+ Add Live Data Plan</button>
+      <div id="admPlansList" style="display:flex;flex-direction:column;gap:8px;"></div>
+    </div>`;
+    document.body.appendChild(modal);
+  }
+  modal.classList.remove('hidden');
+
+  const [{ data: users }, { data: txs }, { data: plans }] = await Promise.all([
+    supabase.from('profiles').select('balance'),
+    supabase.from('transactions').select('amount,type'),
+    supabase.from('data_plans').select('*').order('network')
+  ]);
+  document.getElementById('admUsers').textContent = (users || []).length;
+  const totalBal = (users || []).reduce((s, u) => s + Number(u.balance || 0), 0);
+  const totalVol = (txs || []).filter(t => t.type === 'debit').reduce((s, t) => s + Number(t.amount || 0), 0);
+  document.getElementById('admWallets').textContent = '₦' + totalBal.toLocaleString();
+  document.getElementById('admRev').textContent = '₦' + totalVol.toLocaleString();
+
+  document.getElementById('admPlansList').innerHTML = (plans || []).map(p => `
+    <div style="background:#090d16;padding:10px;border-radius:12px;display:flex;justify-content:space-between;align-items:center;gap:6px;">
+      <div style="font-size:11px;"><b>${p.network} ${p.name}</b><br><span style="color:#94a3b8;">${p.category} • ${p.vendor_code}</span></div>
+      <div style="display:flex;align-items:center;gap:4px;">
+        <input id="reg_${p.id}" type="number" value="${p.regular_price}" style="width:58px;margin:0;padding:6px;font-size:11px;" />
+        <input id="pro_${p.id}" type="number" value="${p.pro_price}" style="width:58px;margin:0;padding:6px;font-size:11px;" />
+        <button onclick="savePlanPrice('${p.id}')" style="padding:6px 8px;border-radius:8px;background:#10b981;border:none;color:#fff;font-size:11px;font-weight:700;">Save</button>
+      </div>
+    </div>`).join('');
+};
+
+window.savePlanPrice = async (id) => {
+  const reg = Number(document.getElementById('reg_' + id).value);
+  const pro = Number(document.getElementById('pro_' + id).value);
+  await supabase.from('data_plans').update({ regular_price: reg, pro_price: pro }).eq('id', id);
+  showToast('✅ Price updated live!');
+  fetchLivePlans();
+};
+
+window.addNewPlanAdmin = async () => {
+  const network = document.getElementById('npNet').value.trim();
+  const category = document.getElementById('npCat').value.trim() || 'SME';
+  const name = document.getElementById('npName').value.trim();
+  const vendor_code = document.getElementById('npCode').value.trim();
+  const regular_price = Number(document.getElementById('npReg').value);
+  const pro_price = Number(document.getElementById('npPro').value);
+  if (!network || !name || !vendor_code || !regular_price) return showToast('Fill all plan fields');
+  await supabase.from('data_plans').insert({ network, category, name, vendor_code, regular_price, pro_price: pro_price || regular_price });
+  showToast('🎉 New plan added!');
+  openAdminModal();
+};
+
+setInterval(() => {
+  if (currentUser?.email === FOUNDER_EMAIL && !document.getElementById('adminNavBtn')) {
+    const hdr = document.querySelector('#mainApp header');
+    if (hdr) {
+      const btn = document.createElement('button');
+      btn.id = 'adminNavBtn';
+      btn.textContent = 'Admin';
+      btn.onclick = window.openAdminModal;
+      btn.style.cssText = 'padding:7px 10px;border-radius:10px;background:rgba(16,185,129,0.2);border:1px solid #10b981;color:#34d399;font-size:11px;font-weight:700;';
+      hdr.insertBefore(btn, hdr.lastElementChild);
+    }
+  }
+}, 1500);
+    
