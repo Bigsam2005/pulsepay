@@ -295,40 +295,52 @@ window.selectPlan = (idx) => {
   renderInitialPlans();
 };
 
+async function executeVtuPurchase(network, planId, planName, phone, price, pin) {
+  showToast('⏳ Processing ' + network + ' ' + planName + '...');
+  const { data, error } = await supabase.functions.invoke('buy-data', {
+    body: { network, planId, planName, phone, amount: price, pin }
+  });
+
+  if (error || !data?.success) {
+    let msg = data?.error || error?.message || 'Transaction failed';
+    try {
+      if (error?.context) {
+        const errBody = await error.context.json();
+        if (errBody?.error) msg = errBody.error;
+      }
+    } catch (_) {}
+    return showToast('❌ ' + msg);
+  }
+
+  profile.balance = data.newBalance;
+  await loadUserData(currentUser);
+  showToast('🎉 ' + network + ' ' + planName + ' sent to ' + phone + '!');
+}
+
 window.confirmDataPurchase = () => {
   const phone = document.getElementById('phoneInput').value.trim();
   if (phone.length < 10) return showToast('Enter a valid phone number');
   const plan = dataCatalog[selectedNetwork][selectedPlanIndex];
-  const price = profile.is_pro ? plan.pro : plan.regular;
-  if (Number(profile.balance) < price) return showToast('Insufficient wallet balance!');
+  const price = profile.is_pro ? plan.pro : plan.std;
+  if (Number(profile.balance) < price) return showToast('Insufficient balance');
 
   closeDataModal();
   requestPin(`Buy ${selectedNetwork} ${plan.name} (₦${price})`, async () => {
-    await recordTransaction(
-      { balance: Number(profile.balance) - price },
-      `${selectedNetwork} ${plan.name}`,
-      phone,
-      price,
-      'debit'
-    );
-    showToast(`✅ ${plan.name} sent to ${phone}`);
+    const pin = document.getElementById('pinInput').value;
+    const planId = `${selectedNetwork.toLowerCase()}-${plan.name.split(' ')[0].toLowerCase()}`;
+    await executeVtuPurchase(selectedNetwork, planId, plan.name, phone, price, pin);
   });
 };
 
 window.quickRebuy = () => {
   const price = profile.is_pro ? 530 : 600;
-  if (Number(profile.balance) < price) return showToast('Insufficient wallet balance!');
+  if (Number(profile.balance) < price) return showToast('Insufficient balance');
   requestPin(`1-Tap Rebuy: MTN 2GB (₦${price})`, async () => {
-    await recordTransaction(
-      { balance: Number(profile.balance) - price },
-      'MTN 2GB SME (1-Tap)',
-      profile.phone,
-      price,
-      'debit'
-    );
-    showToast(`⚡ MTN 2GB sent (₦${price})`);
+    const pin = document.getElementById('pinInput').value;
+    await executeVtuPurchase('MTN', 'mtn-2gb', '2GB SME', profile.phone, price, pin);
   });
 };
+
 
 window.lockToVault = () => {
   if (Number(profile.balance) < 500) return showToast('Need at least ₦500 to lock in Vault');
