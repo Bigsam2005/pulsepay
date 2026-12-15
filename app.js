@@ -875,15 +875,17 @@ function cleanBottomNav() {
 }
 setInterval(cleanBottomNav, 800);
 
-// Intercept Data Vault tap before legacy ₦500 check runs
 document.addEventListener('click', (e) => {
-  const vaultBtn = e.target.closest('button, div');
-  if (vaultBtn && vaultBtn.textContent.trim().includes('Data Vault') && vaultBtn.textContent.trim().length < 25) {
+  const main = document.getElementById('mainApp');
+  if (!main || main.classList.contains('hidden')) return;
+  const el = e.target.closest('button, div');
+  if (el && el.offsetHeight < 120 && el.textContent.trim() === 'Data Vault') {
     e.preventDefault();
     e.stopImmediatePropagation();
     window.openVaultModal();
   }
 }, true);
+
 
 window.openVaultModal = () => {
   let modal = document.getElementById('customVaultModal');
