@@ -862,4 +862,100 @@ function renderDvaBanner() {
   }
 }
 setInterval(renderDvaBanner, 1500);
+// === PHASE 10A: CLEAN BOTTOM NAV + FLEXIBLE DATA VAULT ===
+function upgradeNavAndVault() {
+  // 1. Hide Exit and PulsePro from bottom navigation bar
+  document.querySelectorAll('#mainApp button, #mainApp div, #mainApp a').forEach(el => {
+    const txt = (el.textContent || '').trim();
+    if (el.children.length <= 2 && (txt === '🚪 Exit' || txt === '👑 PulsePro' || txt === 'Exit' || txt === 'PulsePro')) {
+      const rect = el.getBoundingClientRect();
+      if (rect.top > window.innerHeight - 100 && rect.height > 0) {
+        el.style.display = 'none';
+      }
+    }
+    // 2. Attach flexible Data Vault modal strictly to the Data Vault button
+    if (el.children.length <= 2 && txt.includes('Data Vault') && txt.length < 22 && !el.dataset.vaultUpgraded) {
+      el.dataset.vaultUpgraded = '1';
+      el.onclick = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        window.openVaultModal();
+      };
+    }
+  });
+}
+setInterval(upgradeNavAndVault, 1000);
 
+window.openVaultModal = () => {
+  let modal = document.getElementById('customVaultModal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'customVaultModal';
+    modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.85);display:flex;align-items:flex-end;justify-content:center;z-index:60;';
+    modal.innerHTML = `<div class="modal-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <h3 style="font-size:16px;font-weight:700;">🔒 Smart Data Vault</h3>
+        <button onclick="document.getElementById('customVaultModal').classList.add('hidden')" style="width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,0.1);border:none;color:#fff;">✕</button>
+      </div>
+      <div style="background:#090d16;border:1px solid rgba(16,185,129,0.25);border-radius:12px;padding:12px;margin-bottom:12px;display:flex;justify-content:space-between;">
+        <div>
+          <p style="font-size:10px;color:#94a3b8;">VAULT BALANCE</p>
+          <p id="vaultModalBal" style="font-size:18px;font-weight:800;color:#34d399;">₦0</p>
+        </div>
+        <div style="text-align:right;">
+          <p style="font-size:10px;color:#94a3b8;">MAIN WALLET</p>
+          <p id="vaultMainBal" style="font-size:14px;font-weight:700;color:#fff;">₦0</p>
+        </div>
+      </div>
+      <p style="font-size:11px;color:#94a3b8;margin-bottom:6px;">Enter any amount to lock or withdraw (min ₦50):</p>
+      <input id="vaultCustomAmt" type="number" placeholder="Enter amount (e.g. 200, 1000)" />
+      <div style="display:flex;gap:8px;margin-bottom:12px;">
+        <button type="button" onclick="document.getElementById('vaultCustomAmt').value=200" style="flex:1;padding:6px;border-radius:8px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);color:#cbd5e1;font-size:11px;">₦200</button>
+        <button type="button" onclick="document.getElementById('vaultCustomAmt').value=500" style="flex:1;padding:6px;border-radius:8px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);color:#cbd5e1;font-size:11px;">₦500</button>
+        <button type="button" onclick="document.getElementById('vaultCustomAmt').value=1000" style="flex:1;padding:6px;border-radius:8px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);color:#cbd5e1;font-size:11px;">₦1,000</button>
+        <button type="button" onclick="document.getElementById('vaultCustomAmt').value=2000" style="flex:1;padding:6px;border-radius:8px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);color:#cbd5e1;font-size:11px;">₦2,000</button>
+      </div>
+      <div style="display:flex;gap:10px;">
+        <button onclick="processCustomVault('save')" class="pro-gradient" style="flex:1;padding:13px;font-weight:700;">Lock in Vault</button>
+        <button onclick="processCustomVault('withdraw')" style="flex:1;padding:13px;border-radius:12px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.15);color:#fff;font-weight:700;">Withdraw</button>
+      </div>
+    </div>`;
+    document.body.appendChild(modal);
+  }
+  document.getElementById('vaultModalBal').textContent = '₦' + Number(profile?.vault || 0).toLocaleString();
+  document.getElementById('vaultMainBal').textContent = '₦' + Number(profile?.balance || 0).toLocaleString();
+  document.getElementById('vaultCustomAmt').value = '';
+  modal.classList.remove('hidden');
+};
+
+window.processCustomVault = async (action) => {
+  const amt = Number(document.getElementById('vaultCustomAmt').value);
+  if (!amt || amt < 50) return showToast('Minimum vault amount is ₦50');
+  const curBal = Number(profile?.balance || 0);
+  const curVault = Number(profile?.vault || 0);
+
+  if (action === 'save') {
+    if (curBal < amt) return showToast('Insufficient main wallet balance');
+    const newBal = curBal - amt;
+    const newVault = curVault + amt;
+    const { error } = await supabase.from('profiles').update({ balance: newBal, vault: newVault }).eq('id', profile.id);
+    if (error) return showToast('❌ ' + error.message);
+    profile.balance = newBal;
+    profile.vault = newVault;
+    await supabase.from('transactions').insert({ user_id: profile.id, title: 'Data Vault Lock', sub: 'Saved to Vault', amount: amt, type: 'debit' });
+    showToast('🔒 Locked ₦' + amt.toLocaleString() + ' in Data Vault!');
+  } else {
+    if (curVault < amt) return showToast('Insufficient vault balance');
+    const newBal = curBal + amt;
+    const newVault = curVault - amt;
+    const { error } = await supabase.from('profiles').update({ balance: newBal, vault: newVault }).eq('id', profile.id);
+    if (error) return showToast('❌ ' + error.message);
+    profile.balance = newBal;
+    profile.vault = newVault;
+    await supabase.from('transactions').insert({ user_id: profile.id, title: 'Data Vault Unlock', sub: 'Moved to Main Wallet', amount: amt, type: 'credit' });
+    showToast('🔓 Moved ₦' + amt.toLocaleString() + ' to Main Wallet!');
+  }
+  document.getElementById('customVaultModal').classList.add('hidden');
+  if (typeof renderUI === 'function') renderUI();
+};
+                                                              
