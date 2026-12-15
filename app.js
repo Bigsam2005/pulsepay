@@ -959,4 +959,66 @@ window.processCustomVault = async (action) => {
   document.getElementById('customVaultModal').classList.add('hidden');
   if (typeof renderUI === 'function') renderUI();
 };
-                                                              
+  // === PHASE 10B: STRICT ADMIN WHITELIST + SMART PULSEPRO CARD ===
+const ALLOWED_ADMINS = ['sayo8352@gmail.com', 'doomkolu@gmail.com'];
+
+function enforceAdminAndProCard() {
+  if (!profile) return;
+  const userEmail = (profile.email || currentUser?.email || '').toLowerCase().trim();
+  const isAllowedAdmin = ALLOWED_ADMINS.includes(userEmail);
+
+  // 1. Hide Admin tab for everyone except sayo8352@gmail.com & doomkolu@gmail.com
+  document.querySelectorAll('#mainApp button, #mainApp div, #mainApp a').forEach(el => {
+    const txt = (el.textContent || '').trim();
+    if (txt.length < 18 && txt.includes('Admin')) {
+      const rect = el.getBoundingClientRect();
+      if (rect.top > window.innerHeight - 120 && rect.height > 0 && rect.width < 140) {
+        el.style.display = isAllowedAdmin ? '' : 'none';
+      }
+    }
+  });
+
+  // 2. Upgrade PulsePro Pass banner when user is subscribed
+  const proCard = document.querySelector('.pro-gradient');
+  if (proCard && profile.is_pro) {
+    const exp = profile.pro_expires_at ? new Date(profile.pro_expires_at) : new Date(Date.now() + 30 * 86400000);
+    const daysLeft = Math.max(1, Math.ceil((exp - Date.now()) / 86400000));
+    const savedTotal = Number(profile.pro_saved || 0);
+
+    proCard.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;width:100%;">
+      <div>
+        <p style="font-size:10px;font-weight:800;letter-spacing:0.6px;color:#a7f3d0;">👑 PULSEPRO ACTIVE • ${daysLeft} DAYS LEFT</p>
+        <h4 style="font-size:15px;font-weight:800;color:#fff;margin-top:2px;">Saved ₦${savedTotal.toLocaleString()} on Data</h4>
+        <p style="font-size:11px;color:#d1fae5;margin-top:2px;">Wholesale rates unlocked across all networks</p>
+      </div>
+      <button onclick="openProStatusModal(${daysLeft}, ${savedTotal})" style="padding:8px 12px;border-radius:10px;background:#fff;color:#065f46;font-size:11px;font-weight:800;border:none;white-space:nowrap;">Details</button>
+    </div>`;
+  }
+}
+setInterval(enforceAdminAndProCard, 1000);
+
+window.openProStatusModal = (daysLeft, savedTotal) => {
+  let modal = document.getElementById('proStatusModal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'proStatusModal';
+    modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.85);display:flex;align-items:flex-end;justify-content:center;z-index:65;';
+    modal.innerHTML = `<div class="modal-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <h3 style="font-size:16px;font-weight:700;">👑 Your PulsePro Membership</h3>
+        <button onclick="document.getElementById('proStatusModal').classList.add('hidden')" style="width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,0.1);border:none;color:#fff;">✕</button>
+      </div>
+      <div style="background:#090d16;border:1px solid rgba(16,185,129,0.3);border-radius:12px;padding:14px;margin-bottom:12px;">
+        <p style="font-size:12px;color:#34d399;font-weight:700;">✅ Subscribed & Active</p>
+        <p id="proModalDays" style="font-size:20px;font-weight:800;color:#fff;margin-top:4px;"></p>
+        <p id="proModalSaved" style="font-size:12px;color:#94a3b8;margin-top:4px;"></p>
+      </div>
+      <button onclick="document.getElementById('proStatusModal').classList.add('hidden')" class="pro-gradient" style="width:100%;padding:13px;font-weight:700;">Keep Saving</button>
+    </div>`;
+    document.body.appendChild(modal);
+  }
+  document.getElementById('proModalDays').textContent = daysLeft + ' Days Remaining';
+  document.getElementById('proModalSaved').textContent = 'Total saved from regular prices: ₦' + savedTotal.toLocaleString();
+  modal.classList.remove('hidden');
+};
+            
