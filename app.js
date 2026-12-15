@@ -1035,3 +1035,164 @@ window.openProStatusModal = (daysLeft, savedTotal) => {
   document.getElementById('proModalSaved').textContent = 'Total saved from regular prices: ₦' + savedTotal.toLocaleString();
   modal.classList.remove('hidden');
 };
+// === PHASE 10C: LIVE REFERRAL DASHBOARD & AUTO-FILL INVITE SYSTEM ===
+(function captureReferralCode() {
+  const params = new URLSearchParams(window.location.search);
+  const urlRef = (params.get('ref') || '').trim().toUpperCase();
+  if (urlRef) localStorage.setItem('pulsepay_ref', urlRef);
+
+  setInterval(() => {
+    const saved = localStorage.getItem('pulsepay_ref');
+    if (!saved) return;
+    document.querySelectorAll('input').forEach(inp => {
+      const ph = (inp.placeholder || '').toLowerCase();
+      if ((ph.includes('ref') || ph.includes('invite')) && !inp.value) {
+        inp.value = saved;
+      }
+    });
+  }, 800);
+})();
+
+// Attach saved referral code to new user profile automatically
+async function syncReferredBy() {
+  if (!profile || profile.referred_by) return;
+  let pendingRef = (localStorage.getItem('pulsepay_ref') || '').trim().toUpperCase();
+  if (!pendingRef) {
+    document.querySelectorAll('input').forEach(inp => {
+      const ph = (inp.placeholder || '').toLowerCase();
+      if ((ph.includes('ref') || ph.includes('invite')) && inp.value.trim()) {
+        pendingRef = inp.value.trim().toUpperCase();
+      }
+    });
+  }
+  if (pendingRef && pendingRef !== (profile.referral_code || '').toUpperCase()) {
+    const { error } = await supabase.from('profiles').update({ referred_by: pendingRef }).eq('id', profile.id);
+    if (!error) {
+      profile.referred_by = pendingRef;
+      localStorage.removeItem('pulsepay_ref');
+    }
+  }
+}
+setInterval(syncReferredBy, 2000);
+
+window.openSmartShareModal = () => {
+  const code = profile?.referral_code || ('PULSE-' + (profile?.id || '').slice(0, 4).toUpperCase());
+  const inviteUrl = `${window.location.origin}/?ref=${encodeURIComponent(code)}`;
+  const waMsg = `⚡ Stop overpaying for data! I buy cheap 1GB MTN, Airtel & Glo bundles on PulsePay.\n\nJoin with my link & unlock wholesale PulsePro rates:\n${inviteUrl}\n\nReferral Code: ${code}`;
+
+  let modal = document.getElementById('smartShareModal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'smartShareModal';
+    modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.85);display:flex;align-items:flex-end;justify-content:center;z-index:70;';
+    modal.innerHTML = `<div class="modal-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <h3 style="font-size:16px;font-weight:700;">🎁 Invite Friends & Earn</h3>
+        <button onclick="document.getElementById('smartShareModal').classList.add('hidden')" style="width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,0.1);border:none;color:#fff;">✕</button>
+      </div>
+      <div style="background:#090d16;border:1px solid rgba(16,185,129,0.28);border-radius:12px;padding:12px;margin-bottom:12px;">
+        <p style="font-size:11px;color:#34d399;font-weight:700;">🔥 Double Campus Reward</p>
+        <p style="font-size:11px;color:#cbd5e1;margin-top:4px;">• Invite <b>3 friends</b> who fund ₦500+ → Unlock <b>7 Days Free PulsePro</b></p>
+        <p style="font-size:11px;color:#cbd5e1;margin-top:2px;">• Earn <b>₦200 Cash</b> every time a friend activates PulsePro!</p>
+      </div>
+      <p style="font-size:10px;color:#94a3b8;margin-bottom:4px;">YOUR AUTO-FILL INVITE LINK</p>
+      <input id="shareInviteLinkInput" readonly style="font-size:11px;color:#34d399;font-family:monospace;" />
+      <div style="display:flex;gap:10px;margin-top:6px;">
+        <button id="copyInviteLinkBtn" style="flex:1;padding:13px;border-radius:12px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.15);color:#fff;font-weight:700;">📋 Copy Link</button>
+        <a id="waShareLinkBtn" target="_blank" rel="noopener" class="pro-gradient" style="flex:1;padding:13px;border-radius:12px;text-align:center;text-decoration:none;color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;">💬 WhatsApp</a>
+      </div>
+    </div>`;
+    document.body.appendChild(modal);
+  }
+  document.getElementById('shareInviteLinkInput').value = inviteUrl;
+  document.getElementById('copyInviteLinkBtn').onclick = () => {
+    navigator.clipboard.writeText(inviteUrl);
+    showToast('📋 Auto-fill invite link copied!');
+  };
+  document.getElementById('waShareLinkBtn').href = `https://wa.me{encodeURIComponent(waMsg)}`;
+  modal.classList.remove('hidden');
+};
+
+// Render live referral dashboard inside Earn tab
+let lastRefRender = 0;
+async function renderReferralDashboard() {
+  if (!profile || Date.now() - lastRefRender < 4000) return;
+  const earnSection = Array.from(document.querySelectorAll('#mainApp > div, #mainApp section')).find(el =>
+    !el.classList.contains('hidden') && el.offsetParent !== null && (el.textContent || '').includes('Referral')
+  );
+  if (!earnSection) return;
+  lastRefRender = Date.now();
+
+  const code = (profile.referral_code || '').toUpperCase();
+  const { data: invitees } = await supabase
+    .from('profiles')
+    .select('full_name, referral_qualified, is_pro')
+    .ilike('referred_by', code)
+    .limit(20);
+
+  const list = invitees || [];
+  const qualifiedCount = Number(profile.referral_count || list.filter(u => u.referral_qualified).length);
+  const progressMod = qualifiedCount % 3;
+  const needed = 3 - progressMod;
+  const pct = Math.round((progressMod / 3) * 100);
+  const cashEarned = Number(profile.referral_earnings || 0);
+
+  let board = document.getElementById('liveReferralBoard');
+  if (!board) {
+    board = document.createElement('div');
+    board.id = 'liveReferralBoard';
+    board.style.cssText = 'margin-top:12px;padding:14px;border-radius:14px;background:#090d16;border:1px solid rgba(16,185,129,0.25);';
+    earnSection.appendChild(board);
+  }
+
+  const rowsHtml = list.length
+    ? list.map(u => {
+        const name = (u.full_name || 'Student').split(' ')[0];
+        const badge = u.is_pro
+          ? '<span style="color:#fbbf24;font-weight:700;">👑 Pro (+₦200)</span>'
+          : u.referral_qualified
+            ? '<span style="color:#34d399;font-weight:700;">✅ Qualified</span>'
+            : '<span style="color:#94a3b8;">⏳ Needs ₦500 deposit</span>';
+        return `<div style="display:flex;justify-content:space-between;font-size:11px;padding:6px 0;border-top:1px solid rgba(255,255,255,0.06);">
+          <span style="color:#e2e8f0;">👤 ${name}</span>${badge}
+        </div>`;
+      }).join('')
+    : '<p style="font-size:11px;color:#64748b;margin-top:6px;">No friends invited yet. Share your link to start earning!</p>';
+
+  board.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <div>
+        <p style="font-size:10px;color:#94a3b8;font-weight:700;">NEXT FREE PULSEPRO REWARD</p>
+        <p style="font-size:14px;font-weight:800;color:#fff;">${progressMod} / 3 Qualified Friends</p>
+      </div>
+      <div style="text-align:right;">
+        <p style="font-size:10px;color:#94a3b8;font-weight:700;">PRO COMMISSIONS</p>
+        <p style="font-size:14px;font-weight:800;color:#34d399;">₦${cashEarned.toLocaleString()}</p>
+      </div>
+    </div>
+    <div style="width:100%;height:7px;background:rgba(255,255,255,0.08);border-radius:99px;overflow:hidden;margin-bottom:6px;">
+      <div style="width:${pct}%;height:100%;background:#10b981;border-radius:99px;"></div>
+    </div>
+    <p style="font-size:10px;color:#a7f3d0;margin-bottom:10px;">Invite ${needed} more friend${needed > 1 ? 's' : ''} (₦500+ deposit) to unlock 7 Free Days of PulsePro!</p>
+    <button onclick="openSmartShareModal()" class="pro-gradient" style="width:100%;padding:11px;border-radius:10px;font-size:12px;font-weight:700;margin-bottom:10px;">🚀 Share Auto-Fill Invite Link</button>
+    <p style="font-size:10px;color:#94a3b8;font-weight:700;margin-bottom:4px;">YOUR INVITED FRIENDS (${list.length})</p>
+    ${rowsHtml}
+  `;
+}
+setInterval(renderReferralDashboard, 1500);
+
+setInterval(() => {
+  document.querySelectorAll('#mainApp button').forEach(btn => {
+    const t = (btn.textContent || '').trim();
+    if ((t === 'Copy' || t.includes('Refer') || t.includes('Invite')) && !btn.closest('#dvaCardBox') && !btn.closest('#liveReferralBoard') && !btn.dataset.shareHooked) {
+      btn.dataset.shareHooked = '1';
+      btn.onclick = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        window.openSmartShareModal();
+      };
+    }
+  });
+}, 1200);
+
+    
