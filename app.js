@@ -844,7 +844,7 @@ function renderDvaBanner() {
   if (!box) {
     box = document.createElement('div');
     box.id = 'dvaCardBox';
-    box.style.cssText = 'margin-top:12px;padding:10px 12px;border-radius:12px;background:#090d16;border:1px solid rgba(16,185,129,0.25);display:flex;justify-content:space-between;align-items:center;';
+    box.style.cssText = 'margin-top:12px;padding:10px 12px;border-radius:12px;background:#090d16;border:1px solid rgba(16,185,129,0.25);display:flex;justify-content:space-between;align-items:center;gap:10px;';
     card.appendChild(box);
   }
   if (profile.dva_account_number) {
@@ -852,16 +852,17 @@ function renderDvaBanner() {
       <p style="font-size:10px;color:#94a3b8;">${profile.dva_bank} • AUTO-FUND ACCOUNT</p>
       <p style="font-size:14px;font-weight:800;font-family:monospace;color:#34d399;margin-top:2px;">${profile.dva_account_number}</p>
     </div>
-    <button onclick="copyDvaNumber()" style="padding:7px 12px;border-radius:9px;background:rgba(16,185,129,0.2);border:1px solid #10b981;color:#34d399;font-size:11px;font-weight:700;">Copy</button>`;
+    <button onclick="copyDvaNumber()" style="padding:7px 12px;border-radius:9px;background:rgba(16,185,129,0.2);border:1px solid #10b981;color:#34d399;font-size:11px;font-weight:700;white-space:nowrap;flex-shrink:0;">Copy</button>`;
   } else {
     box.innerHTML = `<div>
-      <p style="font-size:11px;font-weight:700;">🏦 Permanent Bank Account <span style="font-size:9px;padding:2px 6px;border-radius:6px;background:rgba(245,158,11,0.18);color:#fbbf24;margin-left:4px;">COMING SOON</span></p>
-      <p style="font-size:10px;color:#94a3b8;margin-top:2px;">Please bear with us — fund instantly via + Add Money</p>
+      <p style="font-size:11px;font-weight:700;">🏦 Permanent Account <span style="font-size:9px;padding:2px 6px;border-radius:6px;background:rgba(245,158,11,0.18);color:#fbbf24;margin-left:4px;">COMING SOON</span></p>
+      <p style="font-size:10px;color:#94a3b8;margin-top:2px;">Please bear with us — tap Fund Now to deposit</p>
     </div>
-    <button onclick="openDvaModal()" style="padding:7px 10px;border-radius:9px;background:rgba(16,185,129,0.2);border:1px solid #10b981;color:#34d399;font-size:11px;font-weight:700;">Fund Now</button>`;
+    <button onclick="openDvaModal()" style="padding:7px 11px;border-radius:9px;background:rgba(16,185,129,0.2);border:1px solid #10b981;color:#34d399;font-size:11px;font-weight:700;white-space:nowrap;flex-shrink:0;">Fund Now</button>`;
   }
 }
 setInterval(renderDvaBanner, 1500);
+
 
       
 
