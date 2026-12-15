@@ -1181,18 +1181,100 @@ async function renderReferralDashboard() {
 }
 setInterval(renderReferralDashboard, 1500);
 
+// Hook bottom "Earn" tab and "Copy" referral button to open the full Referral Dashboard
+window.openEarnDashboardModal = async () => {
+  let modal = document.getElementById('earnDashModal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'earnDashModal';
+    modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.88);display:flex;align-items:flex-end;justify-content:center;z-index:75;';
+    modal.innerHTML = `<div class="modal-box" style="max-height:85vh;overflow-y:auto;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <h3 style="font-size:17px;font-weight:800;">🎁 PulsePay Rewards & Referrals</h3>
+        <button onclick="document.getElementById('earnDashModal').classList.add('hidden')" style="width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,0.1);border:none;color:#fff;">✕</button>
+      </div>
+      <div id="earnDashBody"><p style="font-size:12px;color:#94a3b8;">Loading your referral stats...</p></div>
+    </div>`;
+    document.body.appendChild(modal);
+  }
+  modal.classList.remove('hidden');
+
+  const code = (profile?.referral_code || ('PULSE-' + (profile?.id || '').slice(0, 4))).toUpperCase();
+  const inviteUrl = `${window.location.origin}/?ref=${encodeURIComponent(code)}`;
+  const waMsg = `⚡ Stop overpaying for data! I buy cheap 1GB MTN, Airtel & Glo bundles on PulsePay.\n\nJoin with my link & unlock wholesale PulsePro rates:\n${inviteUrl}\n\nReferral Code: ${code}`;
+
+  const { data: invitees } = await supabase
+    .from('profiles')
+    .select('full_name, referral_qualified, is_pro')
+    .ilike('referred_by', code)
+    .limit(30);
+
+  const list = invitees || [];
+  const qualifiedCount = Number(profile?.referral_count || list.filter(u => u.referral_qualified).length);
+  const progressMod = qualifiedCount % 3;
+  const needed = 3 - progressMod;
+  const pct = Math.round((progressMod / 3) * 100);
+  const cashEarned = Number(profile?.referral_earnings || 0);
+
+  const rowsHtml = list.length
+    ? list.map(u => {
+        const name = (u.full_name || 'Student').split(' ')[0];
+        const badge = u.is_pro
+          ? '<span style="color:#fbbf24;font-weight:700;">👑 Pro (+₦200)</span>'
+          : u.referral_qualified
+            ? '<span style="color:#34d399;font-weight:700;">✅ Qualified</span>'
+            : '<span style="color:#94a3b8;">⏳ Needs ₦500 deposit</span>';
+        return `<div style="display:flex;justify-content:space-between;font-size:12px;padding:8px 0;border-top:1px solid rgba(255,255,255,0.07);">
+          <span style="color:#e2e8f0;">👤 ${name}</span>${badge}
+        </div>`;
+      }).join('')
+    : '<p style="font-size:11px;color:#64748b;padding:8px 0;">No friends invited yet. Share your link below to start earning!</p>';
+
+  document.getElementById('earnDashBody').innerHTML = `
+    <div style="background:#090d16;border:1px solid rgba(16,185,129,0.3);border-radius:14px;padding:14px;margin-bottom:12px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <div>
+          <p style="font-size:10px;color:#94a3b8;font-weight:700;">FREE PULSEPRO MILESTONE</p>
+          <p style="font-size:16px;font-weight:800;color:#fff;">${progressMod} / 3 Qualified Friends</p>
+        </div>
+        <div style="text-align:right;">
+          <p style="font-size:10px;color:#94a3b8;font-weight:700;">CASH EARNED</p>
+          <p style="font-size:16px;font-weight:800;color:#34d399;">₦${cashEarned.toLocaleString()}</p>
+        </div>
+      </div>
+      <div style="width:100%;height:8px;background:rgba(255,255,255,0.08);border-radius:99px;overflow:hidden;margin-bottom:8px;">
+        <div style="width:${pct}%;height:100%;background:#10b981;border-radius:99px;"></div>
+      </div>
+      <p style="font-size:11px;color:#a7f3d0;">• Invite <b>${needed} more friend${needed > 1 ? 's' : ''}</b> (₦500+ deposit) → <b>7 Days Free PulsePro</b></p>
+      <p style="font-size:11px;color:#cbd5e1;margin-top:3px;">• Earn <b>₦200 Cash</b> every time an invited friend buys PulsePro!</p>
+    </div>
+
+    <p style="font-size:10px;color:#94a3b8;font-weight:700;margin-bottom:4px;">YOUR AUTO-FILL INVITE LINK (${code})</p>
+    <input value="${inviteUrl}" readonly style="font-size:11px;color:#34d399;font-family:monospace;margin-bottom:8px;" />
+    <div style="display:flex;gap:10px;margin-bottom:14px;">
+      <button onclick="navigator.clipboard.writeText('${inviteUrl}');showToast('📋 Auto-fill invite link copied!')" style="flex:1;padding:12px;border-radius:12px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.15);color:#fff;font-weight:700;font-size:12px;">📋 Copy Link</button>
+      <a href="https://wa.me{encodeURIComponent(waMsg)}" target="_blank" rel="noopener" class="pro-gradient" style="flex:1;padding:12px;border-radius:12px;text-align:center;text-decoration:none;color:#fff;font-weight:700;font-size:12px;display:flex;align-items:center;justify-content:center;">💬 Share WhatsApp</a>
+    </div>
+
+    <p style="font-size:11px;color:#94a3b8;font-weight:700;margin-bottom:4px;">INVITED FRIENDS (${list.length})</p>
+    <div style="background:#090d16;border:1px solid rgba(255,255,255,0.08);border-radius:12px;padding:4px 12px;">
+      ${rowsHtml}
+    </div>
+  `;
+};
+
 setInterval(() => {
-  document.querySelectorAll('#mainApp button').forEach(btn => {
-    const t = (btn.textContent || '').trim();
-    if ((t === 'Copy' || t.includes('Refer') || t.includes('Invite')) && !btn.closest('#dvaCardBox') && !btn.closest('#liveReferralBoard') && !btn.dataset.shareHooked) {
-      btn.dataset.shareHooked = '1';
-      btn.onclick = (e) => {
+  document.querySelectorAll('#mainApp button, #mainApp div, #mainApp a').forEach(el => {
+    const t = (el.textContent || '').trim();
+    const isBottomEarn = el.children.length <= 4 && t.length < 15 && t.includes('Earn') && el.getBoundingClientRect().top > window.innerHeight - 120;
+    const isRefCopy = t === 'Copy' && !el.closest('#dvaCardBox');
+    if ((isBottomEarn || isRefCopy) && !el.dataset.earnHooked) {
+      el.dataset.earnHooked = '1';
+      el.onclick = (e) => {
         e.preventDefault();
         e.stopPropagation();
-        window.openSmartShareModal();
+        window.openEarnDashboardModal();
       };
     }
   });
-}, 1200);
-
-    
+}, 1000);
