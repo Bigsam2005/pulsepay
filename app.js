@@ -959,17 +959,16 @@ window.processCustomVault = async (action) => {
 };
       
 function cleanBottomNav() {
-  document.querySelectorAll('#mainApp button, #mainApp a, #mainApp div').forEach(el => {
-    const rect = el.getBoundingClientRect();
-    if (rect.top > window.innerHeight - 95 && rect.height > 20 && rect.height < 85 && rect.width < 120) {
-      const label = el.textContent.replace(/[^a-zA-Z]/g, '');
-      if (label === 'Exit' || label === 'PulsePro') {
+  var list = document.querySelectorAll('#mainApp button, #mainApp a, #mainApp div');
+  for (var i = 0; i < list.length; i++) {
+    var el = list[i];
+    var r = el.getBoundingClientRect();
+    var txt = (el.innerText || '').trim();
+    if (r.top > window.innerHeight - 95 && r.height > 15 && r.width < 120) {
+      if (txt === 'Exit' || txt === 'PulsePro') {
         el.style.display = 'none';
       }
     }
-  });
+  }
 }
-
-
-      
 
