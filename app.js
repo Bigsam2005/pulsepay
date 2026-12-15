@@ -867,12 +867,13 @@ function upgradeNavAndVault() {
   // 1. Hide Exit and PulsePro from bottom navigation bar
   document.querySelectorAll('#mainApp button, #mainApp div, #mainApp a').forEach(el => {
     const txt = (el.textContent || '').trim();
-    if (el.children.length <= 4 && (txt === '🚪 Exit' || txt === '👑 PulsePro' || txt === 'Exit' || txt === 'PulsePro')) {
+        if (txt.length < 18 && (txt.includes('Exit') || txt.includes('PulsePro'))) {
       const rect = el.getBoundingClientRect();
-      if (rect.top > window.innerHeight - 120 && rect.height > 0) {
+      if (rect.top > window.innerHeight - 120 && rect.height > 0 && rect.width < 140) {
         el.style.display = 'none';
       }
-    }
+        }
+    
     // 2. Attach flexible Data Vault modal strictly to the Data Vault button
     if (el.children.length <= 2 && txt.includes('Data Vault') && txt.length < 22 && !el.dataset.vaultUpgraded) {
       el.dataset.vaultUpgraded = '1';
