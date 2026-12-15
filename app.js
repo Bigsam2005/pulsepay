@@ -864,17 +864,26 @@ function renderDvaBanner() {
 setInterval(renderDvaBanner, 1500);
 // === PHASE 10A: CLEAN BOTTOM NAV + FLEXIBLE DATA VAULT ===
 function cleanBottomNav() {
-  document.querySelectorAll('nav button, .bottom-nav button, #mainApp button').forEach(btn => {
-    const label = btn.textContent.trim();
-    // Only target bottom navigation items
-    if (btn.closest('nav') || btn.parentElement?.children.length >= 4) {
-      if (label === 'Exit' || label === 'PulsePro') {
-        btn.style.display = 'none';
-      }
+  const nav = document.querySelector('nav, .bottom-nav, #bottomNav, [class*="bottom"]');
+  const items = nav ? nav.querySelectorAll('button, a, div') : document.querySelectorAll('#mainApp > div:last-child button, #mainApp > div:last-child div');
+  items.forEach(el => {
+    const label = el.textContent.trim();
+    if ((label === 'Exit' || label === 'PulsePro') && el.children.length <= 2) {
+      el.style.display = 'none';
     }
   });
 }
-setInterval(cleanBottomNav, 1000);
+setInterval(cleanBottomNav, 800);
+
+// Intercept Data Vault tap before legacy ₦500 check runs
+document.addEventListener('click', (e) => {
+  const vaultBtn = e.target.closest('button, div');
+  if (vaultBtn && vaultBtn.textContent.trim().includes('Data Vault') && vaultBtn.textContent.trim().length < 25) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    window.openVaultModal();
+  }
+}, true);
 
 window.openVaultModal = () => {
   let modal = document.getElementById('customVaultModal');
@@ -948,7 +957,7 @@ window.processCustomVault = async (action) => {
   document.getElementById('customVaultModal').classList.add('hidden');
   if (typeof renderUI === 'function') renderUI();
 };
-
+      
 
 
       
