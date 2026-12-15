@@ -1253,7 +1253,8 @@ window.openEarnDashboardModal = async () => {
     <input value="${inviteUrl}" readonly style="font-size:11px;color:#34d399;font-family:monospace;margin-bottom:8px;" />
     <div style="display:flex;gap:10px;margin-bottom:14px;">
       <button onclick="navigator.clipboard.writeText('${inviteUrl}');showToast('📋 Auto-fill invite link copied!')" style="flex:1;padding:12px;border-radius:12px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.15);color:#fff;font-weight:700;font-size:12px;">📋 Copy Link</button>
-      <a href="https://wa.me{encodeURIComponent(waMsg)}" target="_blank" rel="noopener" class="pro-gradient" style="flex:1;padding:12px;border-radius:12px;text-align:center;text-decoration:none;color:#fff;font-weight:700;font-size:12px;display:flex;align-items:center;justify-content:center;">💬 Share WhatsApp</a>
+            <button onclick="shareReferralWhatsApp()" class="pro-gradient" style="flex:1;padding:12px;border-radius:12px;color:#fff;font-weight:700;font-size:12px;">💬 Share WhatsApp</button>
+            
     </div>
 
     <p style="font-size:11px;color:#94a3b8;font-weight:700;margin-bottom:4px;">INVITED FRIENDS (${list.length})</p>
@@ -1278,3 +1279,11 @@ setInterval(() => {
     }
   });
 }, 1000);
+window.shareReferralWhatsApp = () => {
+  const code = (profile?.referral_code || ('PULSE-' + (profile?.id || '').slice(0, 4))).toUpperCase();
+  const inviteUrl = window.location.origin + '/?ref=' + encodeURIComponent(code);
+  const msg = '⚡ Stop overpaying for data! I buy cheap 1GB MTN, Airtel & Glo bundles on PulsePay.\n\nJoin with my link & unlock wholesale PulsePro rates:\n' + inviteUrl + '\n\nReferral Code: ' + code;
+  const base = ['https:/', 'https://whatsapp.com', 'send?text='].join('/');
+  window.open(base + encodeURIComponent(msg), '_blank');
+};
+
