@@ -1350,34 +1350,35 @@ window.openProPromoModal = () => {
 
 setInterval(() => {
   if (!profile) return;
-  // 1. Persuasive live rotating banner for non-Pro users
-  const proCard = document.querySelector('.pro-gradient');
-  if (proCard && !profile.is_pro && !proCard.closest('.modal-box')) {
-    proCard.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;">
-      <div>
-        <p style="font-size:10px;font-weight:800;letter-spacing:0.6px;color:#fef08a;">👑 PULSEPRO WHOLESALE PASS • ₦1,000/MO</p>
-        <h4 style="font-size:13px;font-weight:800;color:#fff;margin-top:2px;">Buy Data at Reseller Cost Price</h4>
-        <p style="font-size:10.5px;color:#d1fae5;margin-top:3px;">${PRO_HOOKS[proHookIdx]}</p>
-      </div>
-      <button onclick="openProPromoModal()" style="padding:8px 11px;border-radius:10px;background:#fff;color:#065f46;font-size:11px;font-weight:800;border:none;white-space:nowrap;flex-shrink:0;">Why Pro?</button>
-    </div>`;
+  // 1. Find PulsePro Pass card directly by text and upgrade it to persuasive rotating promo
+  if (!profile.is_pro) {
+    document.querySelectorAll('#mainApp div').forEach(card => {
+      const txt = (card.textContent || '');
+      if (txt.includes('PULSEPRO') && txt.includes('Upgrade') && card.offsetHeight > 40 && card.offsetHeight < 150) {
+        card.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;">
+          <div>
+            <p style="font-size:10px;font-weight:800;letter-spacing:0.6px;color:#fef08a;">👑 PULSEPRO WHOLESALE PASS • ₦1,000/MO</p>
+            <h4 style="font-size:13px;font-weight:800;color:#fff;margin-top:2px;">Buy Data at Reseller Cost Price</h4>
+            <p style="font-size:10.5px;color:#d1fae5;margin-top:3px;">${PRO_HOOKS[proHookIdx]}</p>
+          </div>
+          <button onclick="openProPromoModal()" style="padding:8px 11px;border-radius:10px;background:#fff;color:#065f46;font-size:11px;font-weight:800;border:none;white-space:nowrap;flex-shrink:0;">Why Pro?</button>
+        </div>`;
+      }
+    });
   }
 
-  // 2. Mark Exam Pins & Bills/TV as Coming Soon so borrowed capital stays focused on Data & Airtime
+  // 2. Mark Exam Pins & Bills/TV as Coming Soon
   document.querySelectorAll('#mainApp button, #mainApp div').forEach(el => {
     const t = (el.textContent || '').trim();
-    if (el.children.length <= 3 && (t === 'Exam Pins' || t === 'Bills & TV') && !el.dataset.soonMarked) {
+    if (el.children.length <= 4 && t.length < 22 && (t.includes('Exam Pins') || t.includes('Bills & TV')) && !el.dataset.soonMarked) {
       el.dataset.soonMarked = '1';
       el.style.opacity = '0.72';
       el.innerHTML += `<span style="display:inline-block;margin-top:3px;font-size:8px;padding:1px 5px;border-radius:5px;background:rgba(245,158,11,0.2);color:#fbbf24;font-weight:700;">SOON</span>`;
       el.onclick = (e) => {
         e.preventDefault();
         e.stopPropagation();
-        showToast('⏳ ' + t + ' coming soon! Enjoy fast Data & Airtime today.');
+        showToast('⏳ ' + t.replace('SOON', '').trim() + ' coming soon! Enjoy fast Data & Airtime today.');
       };
     }
   });
 }, 1200);
-
-
-
