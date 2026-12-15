@@ -1348,3 +1348,93 @@ window.openProPromoModal = () => {
   modal.classList.remove('hidden');
 };
 
+// === PHASE 11: PULSEPRO PROMO + SOON BADGES ===
+var proHooks = [
+  'Save up to N300/GB on MTN, Airtel & Glo!',
+  'Pays for itself in just 4 data purchases!',
+  'Stop paying retail data prices today!'
+];
+var proIdx = 0;
+var savedUpgradeFn = null;
+setInterval(function() {
+  proIdx = (proIdx + 1) % proHooks.length;
+}, 3500);
+
+window.openProPromoModal = function() {
+  var m = document.getElementById('proPromoModal');
+  if (!m) {
+    m = document.createElement('div');
+    m.id = 'proPromoModal';
+    m.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.88);display:flex;align-items:flex-end;justify-content:center;z-index:80;';
+    m.innerHTML = [
+      '<div class="modal-box">',
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">',
+      '<h3 style="font-size:17px;font-weight:800;">Why Upgrade to PulsePro?</h3>',
+      '<button onclick="document.getElementById(\'proPromoModal\').classList.add(\'hidden\')" style="width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,0.1);border:none;color:#fff;">X</button>',
+      '</div>',
+      '<p style="font-size:12px;color:#cbd5e1;margin-bottom:12px;">Unlock true wholesale VTU prices for 30 days. Buy just <b>4 bundles</b> a month and your N1,000 pass pays for itself!</p>',
+      '<div style="background:#090d16;border:1px solid rgba(16,185,129,0.3);border-radius:12px;padding:12px;margin-bottom:12px;font-size:12px;">',
+      '<p style="color:#34d399;font-weight:700;margin-bottom:6px;">WHOLESALE SAVINGS (30 DAYS)</p>',
+      '<p style="color:#e2e8f0;margin-bottom:4px;">- MTN 1GB SME: <b>Wholesale Cost Price</b></p>',
+      '<p style="color:#e2e8f0;margin-bottom:4px;">- MTN 2GB / 5GB: <b>Save N250 - N600/bundle</b></p>',
+      '<p style="color:#e2e8f0;">- Airtel & Glo: <b>Instant Pro Discount</b></p>',
+      '</div>',
+      '<button id="goProNowBtn" class="pro-gradient" style="width:100%;padding:14px;border-radius:12px;font-weight:800;font-size:13px;color:#fff;border:none;">Activate PulsePro - N1,000/mo</button>',
+      '</div>'
+    ].join('');
+    document.body.appendChild(m);
+  }
+  document.getElementById('goProNowBtn').onclick = function() {
+    m.classList.add('hidden');
+    if (typeof savedUpgradeFn === 'function') savedUpgradeFn();
+    else showToast('Fund N1,000+ in your wallet to activate PulsePro!');
+  };
+  m.classList.remove('hidden');
+};
+
+setInterval(function() {
+  var app = document.getElementById('mainApp');
+  if (!profile || !app || app.classList.contains('hidden')) return;
+
+  if (!profile.is_pro) {
+    var btns = app.querySelectorAll('button');
+    for (var i = 0; i < btns.length; i++) {
+      if (btns[i].textContent.trim() === 'Upgrade') {
+        if (!savedUpgradeFn && btns[i].onclick) savedUpgradeFn = btns[i].onclick;
+        var card = btns[i].parentElement;
+        if (card && card.offsetHeight > 45) {
+          card.innerHTML = [
+            '<div>',
+            '<p style="font-size:10px;font-weight:800;color:#fef08a;">PULSEPRO WHOLESALE - N1,000/MO</p>',
+            '<h4 style="font-size:13px;font-weight:800;color:#fff;margin-top:2px;">Buy Data at Reseller Cost</h4>',
+            '<p style="font-size:10.5px;color:#d1fae5;margin-top:2px;">' + proHooks[proIdx] + '</p>',
+            '</div>',
+            '<button onclick="openProPromoModal()" style="padding:8px 11px;border-radius:10px;background:#fff;color:#065f46;font-size:11px;font-weight:800;border:none;white-space:nowrap;">Why Pro?</button>'
+          ].join('');
+        }
+      }
+    }
+  }
+
+  var tiles = app.querySelectorAll('button, div');
+  for (var j = 0; j < tiles.length; j++) {
+    var el = tiles[j];
+    var t = (el.textContent || '').trim();
+    if ((t === 'Exam Pins' || t === 'Bills & TV') && el.offsetHeight > 45 && el.offsetHeight < 110 && !el.dataset.soon) {
+      el.dataset.soon = '1';
+      el.style.position = 'relative';
+      el.style.opacity = '0.72';
+      var b = document.createElement('span');
+      b.textContent = 'SOON';
+      b.style.cssText = 'position:absolute;top:6px;right:6px;font-size:8px;padding:1px 5px;border-radius:5px;background:rgba(245,158,11,0.22);color:#fbbf24;font-weight:800;';
+      el.appendChild(b);
+      el.onclick = (function(name) {
+        return function(e) {
+          e.preventDefault();
+          e.stopPropagation();
+          showToast(name + ' coming soon! Enjoy fast Data & Airtime.');
+        };
+      })(t);
+    }
+  }
+}, 1000);
