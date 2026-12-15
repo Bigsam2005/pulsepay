@@ -867,9 +867,9 @@ function upgradeNavAndVault() {
   // 1. Hide Exit and PulsePro from bottom navigation bar
   document.querySelectorAll('#mainApp button, #mainApp div, #mainApp a').forEach(el => {
     const txt = (el.textContent || '').trim();
-    if (el.children.length <= 2 && (txt === '🚪 Exit' || txt === '👑 PulsePro' || txt === 'Exit' || txt === 'PulsePro')) {
+    if (el.children.length <= 4 && (txt === '🚪 Exit' || txt === '👑 PulsePro' || txt === 'Exit' || txt === 'PulsePro')) {
       const rect = el.getBoundingClientRect();
-      if (rect.top > window.innerHeight - 100 && rect.height > 0) {
+      if (rect.top > window.innerHeight - 120 && rect.height > 0) {
         el.style.display = 'none';
       }
     }
