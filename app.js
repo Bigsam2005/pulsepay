@@ -1497,4 +1497,87 @@ setInterval(function() {
     }
   }
 }, 1200);
+// === PHASE 13: 1-TAP WHATSAPP CUSTOMER CARE & DISPUTE TICKET ===
+var SUPPORT_WA_NUMBER = '2348142327551';
+
+window.openSupportModal = async function() {
+  var m = document.getElementById('supportTicketModal');
+  if (!m) {
+    m = document.createElement('div');
+    m.id = 'supportTicketModal';
+    m.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.88);display:flex;align-items:flex-end;justify-content:center;z-index:85;';
+    m.innerHTML = [
+      '<div class="modal-box">',
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">',
+      '<h3 style="font-size:16px;font-weight:800;">🎧 PulsePay Customer Care</h3>',
+      '<button onclick="document.getElementById(\'supportTicketModal\').classList.add(\'hidden\')" style="width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,0.1);border:none;color:#fff;">X</button>',
+      '</div>',
+      '<p style="font-size:11px;color:#94a3b8;margin-bottom:10px;">Tap an issue below to send an instant ticket with your transaction details:</p>',
+      '<div style="display:flex;flex-direction:column;gap:8px;">',
+      '<button onclick="sendWaSupport(\'Delayed Data or Airtime\')" style="padding:12px;border-radius:11px;background:#090d16;border:1px solid rgba(16,185,129,0.3);color:#fff;text-align:left;font-size:12px;font-weight:700;">📶 Delayed Data or Airtime Order</button>',
+      '<button onclick="sendWaSupport(\'Wallet Deposit / Paystack Issue\')" style="padding:12px;border-radius:11px;background:#090d16;border:1px solid rgba(255,255,255,0.1);color:#fff;text-align:left;font-size:12px;font-weight:700;">💳 Wallet Deposit / Funding Issue</button>',
+      '<button onclick="sendWaSupport(\'PulsePro or Referral Help\')" style="padding:12px;border-radius:11px;background:#090d16;border:1px solid rgba(255,255,255,0.1);color:#fff;text-align:left;font-size:12px;font-weight:700;">👑 PulsePro / Referral Question</button>',
+      '<button onclick="sendWaSupport(\'General Inquiry\')" class="pro-gradient" style="padding:12px;border-radius:11px;border:none;color:#fff;text-align:center;font-size:12px;font-weight:800;">💬 Chat With Support on WhatsApp</button>',
+      '</div>',
+      '</div>'
+    ].join('');
+    document.body.appendChild(m);
+  }
+  m.classList.remove('hidden');
+};
+
+window.sendWaSupport = async function(topic) {
+  var m = document.getElementById('supportTicketModal');
+  if (m) m.classList.add('hidden');
+  showToast('Preparing your support ticket...');
+
+  var lastTxText = 'None yet';
+  if (profile && profile.id) {
+    var res = await supabase
+      .from('transactions')
+      .select('title, sub, amount, created_at')
+      .eq('user_id', profile.id)
+      .order('created_at', { ascending: false })
+      .limit(1);
+    if (res.data && res.data.length > 0) {
+      var tx = res.data[0];
+      lastTxText = tx.title + ' (N' + tx.amount + ') - ' + (tx.sub || '');
+    }
+  }
+
+  var userName = (profile && profile.full_name) ? profile.full_name : 'PulsePay User';
+  var refCode = (profile && profile.referral_code) ? profile.referral_code : '';
+  var bal = (profile && profile.balance != null) ? profile.balance : 0;
+
+  var msg = [
+    'Hello PulsePay Support,',
+    'Issue: ' + topic,
+    'Name: ' + userName + ' (' + refCode + ')',
+    'Wallet Balance: N' + bal,
+    'Latest Tx: ' + lastTxText
+  ].join('\n');
+
+  var waLink = 'https:/' + '/https://whatsapp.com' + SUPPORT_WA_NUMBER + '&text=' + encodeURIComponent(msg);
+  window.open(waLink, '_blank');
+};
+
+setInterval(function() {
+  var app = document.getElementById('mainApp');
+  var btn = document.getElementById('pulseSupportFab');
+  if (!app || app.classList.contains('hidden') || !profile) {
+    if (btn) btn.style.display = 'none';
+    return;
+  }
+  if (!btn) {
+    btn = document.createElement('button');
+    btn.id = 'pulseSupportFab';
+    btn.type = 'button';
+    btn.textContent = '🎧 Support';
+    btn.style.cssText = 'position:fixed;right:14px;bottom:76px;z-index:50;padding:9px 13px;border-radius:99px;background:#10b981;color:#06281e;font-weight:800;font-size:11px;border:2px solid #090d16;box-shadow:0 4px 14px rgba(0,0,0,0.45);';
+    btn.onclick = window.openSupportModal;
+    document.body.appendChild(btn);
+  }
+  btn.style.display = 'block';
+}, 1000);
+
 
