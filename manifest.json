@@ -1,5 +1,5 @@
 {
-  "name": "PulsePay",
+  "name": "PulsePay — Instant Data & Airtime",
   "short_name": "PulsePay",
   "start_url": "/",
   "display": "standalone",
@@ -9,7 +9,7 @@
   "icons": [
     {
       "src": "/icon.svg",
-      "sizes": "any",
+      "sizes": "512x512",
       "type": "image/svg+xml",
       "purpose": "any maskable"
     }
