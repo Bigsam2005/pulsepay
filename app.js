@@ -1283,7 +1283,11 @@ window.shareReferralWhatsApp = () => {
   const code = (profile?.referral_code || ('PULSE-' + (profile?.id || '').slice(0, 4))).toUpperCase();
   const inviteUrl = window.location.origin + '/?ref=' + encodeURIComponent(code);
   const msg = '⚡ Stop overpaying for data! I buy cheap 1GB MTN, Airtel & Glo bundles on PulsePay.\n\nJoin with my link & unlock wholesale PulsePro rates:\n' + inviteUrl + '\n\nReferral Code: ' + code;
-  const base = ['https:/', 'https://whatsapp.com', 'send?text='].join('/');
-  window.open(base + encodeURIComponent(msg), '_blank');
+  if (navigator.share) {
+    navigator.share({ title: 'Join PulsePay', text: msg }).catch(() => {});
+  } else {
+    window.location.href = 'whatsapp://send?text=' + encodeURIComponent(msg);
+  }
 };
+
 
