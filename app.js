@@ -981,7 +981,13 @@ async function enforceAdminAndProCard() {
     if (txt.length < 18 && txt.includes('Admin')) {
       const parentRect = el.parentElement?.getBoundingClientRect();
       if (parentRect && parentRect.top > window.innerHeight - 130) {
-        el.style.display = isAllowedAdmin ? 'flex' : 'none';
+        if (isAllowedAdmin) {
+          el.classList.remove('hidden');
+          el.style.display = 'flex';
+        } else {
+          el.classList.add('hidden');
+          el.style.display = 'none';
+        }
       }
     }
   });
@@ -1029,5 +1035,3 @@ window.openProStatusModal = (daysLeft, savedTotal) => {
   document.getElementById('proModalSaved').textContent = 'Total saved from regular prices: ₦' + savedTotal.toLocaleString();
   modal.classList.remove('hidden');
 };
-
-            
