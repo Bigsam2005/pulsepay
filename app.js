@@ -1557,8 +1557,9 @@ window.sendWaSupport = async function(topic) {
     'Latest Tx: ' + lastTxText
   ].join('\n');
 
-  var waLink = 'https:/' + '/https://whatsapp.com' + SUPPORT_WA_NUMBER + '&text=' + encodeURIComponent(msg);
-  window.open(waLink, '_blank');
+    var waLink = 'whatsapp://send?phone=' + SUPPORT_WA_NUMBER + '&text=' + encodeURIComponent(msg);
+  window.location.href = waLink;
+  
 };
 
 setInterval(function() {
