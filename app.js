@@ -958,6 +958,17 @@ window.processCustomVault = async (action) => {
   if (typeof renderUI === 'function') renderUI();
 };
       
+function cleanBottomNav() {
+  document.querySelectorAll('#mainApp button, #mainApp a, #mainApp div').forEach(el => {
+    const rect = el.getBoundingClientRect();
+    if (rect.top > window.innerHeight - 95 && rect.height > 20 && rect.height < 85 && rect.width < 120) {
+      const label = el.textContent.replace(/[^a-zA-Z]/g, '');
+      if (label === 'Exit' || label === 'PulsePro') {
+        el.style.display = 'none';
+      }
+    }
+  });
+}
 
 
       
