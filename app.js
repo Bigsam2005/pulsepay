@@ -961,19 +961,27 @@ window.processCustomVault = async (action) => {
 };
   // === PHASE 10B: STRICT ADMIN WHITELIST + SMART PULSEPRO CARD ===
 const ALLOWED_ADMINS = ['sayo8352@gmail.com', 'doomkolu@gmail.com'];
+let cachedAuthEmail = '';
 
-function enforceAdminAndProCard() {
+supabase.auth.onAuthStateChange((_event, session) => {
+  cachedAuthEmail = (session?.user?.email || '').toLowerCase().trim();
+});
+
+async function enforceAdminAndProCard() {
   if (!profile) return;
-  const userEmail = (profile.email || currentUser?.email || '').toLowerCase().trim();
-  const isAllowedAdmin = ALLOWED_ADMINS.includes(userEmail);
+  if (!cachedAuthEmail) {
+    const { data } = await supabase.auth.getUser();
+    cachedAuthEmail = (data?.user?.email || '').toLowerCase().trim();
+  }
+  const isAllowedAdmin = ALLOWED_ADMINS.includes(cachedAuthEmail);
 
-  // 1. Hide Admin tab for everyone except sayo8352@gmail.com & doomkolu@gmail.com
+  // 1. Show Admin tab ONLY for sayo8352@gmail.com & doomkolu@gmail.com
   document.querySelectorAll('#mainApp button, #mainApp div, #mainApp a').forEach(el => {
     const txt = (el.textContent || '').trim();
     if (txt.length < 18 && txt.includes('Admin')) {
-      const rect = el.getBoundingClientRect();
-      if (rect.top > window.innerHeight - 120 && rect.height > 0 && rect.width < 140) {
-        el.style.display = isAllowedAdmin ? '' : 'none';
+      const parentRect = el.parentElement?.getBoundingClientRect();
+      if (parentRect && parentRect.top > window.innerHeight - 130) {
+        el.style.display = isAllowedAdmin ? 'flex' : 'none';
       }
     }
   });
@@ -1021,4 +1029,5 @@ window.openProStatusModal = (daysLeft, savedTotal) => {
   document.getElementById('proModalSaved').textContent = 'Total saved from regular prices: ₦' + savedTotal.toLocaleString();
   modal.classList.remove('hidden');
 };
+
             
