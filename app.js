@@ -824,6 +824,87 @@ window.quickRebuy = async () => {
     await executeVtuPurchase('MTN', planId, planName, profile.phone, price, pin);
   });
 };
+// === PHASE 9: DEDICATED VIRTUAL ACCOUNT (DVA) WALLET CARD UI ===
+window.openDvaModal = () => {
+  let modal = document.getElementById('dvaModal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'dvaModal';
+    modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.85);display:flex;align-items:flex-end;justify-content:center;z-index:55;';
+    modal.innerHTML = `<div class="modal-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <h3 style="font-size:16px;font-weight:700;">Get Permanent Bank Account</h3>
+        <button onclick="document.getElementById('dvaModal').classList.add('hidden')" style="width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,0.1);border:none;color:#fff;">✕</button>
+      </div>
+      <p style="font-size:11px;color:#94a3b8;margin-bottom:10px;">Generate your personal virtual bank account for instant auto-funding:</p>
+      <input id="dvaFirst" placeholder="First Name (e.g. Samuel)" />
+      <input id="dvaLast" placeholder="Last Name (Surname)" />
+      <input id="dvaPhone" type="tel" placeholder="Phone Number (081...)" />
+      <button onclick="submitCreateDva()" class="pro-gradient" style="width:100%;padding:14px;">Generate My Account Number</button>
+    </div>`;
+    document.body.appendChild(modal);
+  }
+  const parts = (profile?.full_name || '').trim().split(' ');
+  document.getElementById('dvaFirst').value = parts[0] || '';
+  document.getElementById('dvaLast').value = parts.slice(1).join(' ') || '';
+  document.getElementById('dvaPhone').value = profile?.phone || '';
+  modal.classList.remove('hidden');
+};
+
+window.submitCreateDva = async () => {
+  const firstName = document.getElementById('dvaFirst').value.trim();
+  const lastName = document.getElementById('dvaLast').value.trim();
+  const phone = document.getElementById('dvaPhone').value.trim();
+  if (!firstName || !lastName || phone.length < 10) return showToast('Enter first name, surname & phone');
+
+  document.getElementById('dvaModal').classList.add('hidden');
+  showToast('Generating your permanent bank account...');
+  const { data, error } = await supabase.functions.invoke('create-dva', {
+    body: { firstName, lastName, phone }
+  });
+  if (error || !data?.success) {
+    let msg = data?.error || error?.message || 'Could not generate account';
+    try { if (error?.context) { const b = await error.context.json(); if (b?.error) msg = b.error; } } catch (_) {}
+    return showToast('❌ ' + msg);
+  }
+  profile.dva_bank = data.bank;
+  profile.dva_account_number = data.account_number;
+  profile.dva_account_name = data.account_name;
+  renderDvaBanner();
+  showToast('🎉 Virtual Account ready: ' + data.account_number);
+};
+
+window.copyDvaNumber = () => {
+  if (!profile?.dva_account_number) return;
+  navigator.clipboard.writeText(profile.dva_account_number);
+  showToast('📋 Account copied: ' + profile.dva_account_number + ' (' + profile.dva_bank + ')');
+};
+
+function renderDvaBanner() {
+  const card = document.querySelector('#mainApp .glass-card');
+  if (!card || !profile) return;
+  let box = document.getElementById('dvaCardBox');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'dvaCardBox';
+    box.style.cssText = 'margin-top:12px;padding:10px 12px;border-radius:12px;background:#090d16;border:1px solid rgba(16,185,129,0.25);display:flex;justify-content:space-between;align-items:center;';
+    card.appendChild(box);
+  }
+  if (profile.dva_account_number) {
+    box.innerHTML = `<div>
+      <p style="font-size:10px;color:#94a3b8;">${profile.dva_bank} • AUTO-FUND ACCOUNT</p>
+      <p style="font-size:14px;font-weight:800;font-family:monospace;color:#34d399;margin-top:2px;">${profile.dva_account_number}</p>
+    </div>
+    <button onclick="copyDvaNumber()" style="padding:7px 12px;border-radius:9px;background:rgba(16,185,129,0.2);border:1px solid #10b981;color:#34d399;font-size:11px;font-weight:700;">Copy</button>`;
+  } else {
+    box.innerHTML = `<div>
+      <p style="font-size:11px;font-weight:700;">🏦 Instant Bank Transfer</p>
+      <p style="font-size:10px;color:#94a3b8;">Get your permanent 10-digit account</p>
+    </div>
+    <button onclick="openDvaModal()" style="padding:7px 10px;border-radius:9px;background:#10b981;border:none;color:#fff;font-size:11px;font-weight:700;">Get Account</button>`;
+  }
+}
+setInterval(renderDvaBanner, 1500);
 
 
     
