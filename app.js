@@ -1438,3 +1438,63 @@ setInterval(function() {
     }
   }
 }, 1000);
+// === PHASE 12: ADMIN PLAN DELETE BUTTON + CONFIRMATION MODAL ===
+window.confirmDeletePlan = function(planTitle, rowEl) {
+  var m = document.getElementById('delPlanModal');
+  if (!m) {
+    m = document.createElement('div');
+    m.id = 'delPlanModal';
+    m.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.88);display:flex;align-items:center;justify-content:center;padding:16px;z-index:90;';
+    m.innerHTML = [
+      '<div class="modal-box" style="max-width:340px;border-radius:16px;text-align:center;">',
+      '<h3 style="font-size:16px;font-weight:800;color:#f87171;margin-bottom:8px;">Delete Data Plan?</h3>',
+      '<p id="delPlanText" style="font-size:12px;color:#cbd5e1;margin-bottom:14px;"></p>',
+      '<div style="display:flex;gap:10px;">',
+      '<button onclick="document.getElementById(\'delPlanModal\').classList.add(\'hidden\')" style="flex:1;padding:11px;border-radius:10px;background:rgba(255,255,255,0.1);border:none;color:#fff;font-weight:700;">Cancel</button>',
+      '<button id="delPlanYesBtn" style="flex:1;padding:11px;border-radius:10px;background:#ef4444;border:none;color:#fff;font-weight:800;">Yes, Delete</button>',
+      '</div>',
+      '</div>'
+    ].join('');
+    document.body.appendChild(m);
+  }
+  document.getElementById('delPlanText').textContent = 'Remove "' + planTitle + '" from your live app?';
+  document.getElementById('delPlanYesBtn').onclick = async function() {
+    m.classList.add('hidden');
+    var cleanName = planTitle.split('(')[0].trim();
+    var res = await supabase.from('data_plans').delete().ilike('name', cleanName);
+    if (res.error) return showToast('Error: ' + res.error.message);
+    if (rowEl) rowEl.remove();
+    showToast('Deleted: ' + cleanName);
+    if (typeof loadDataPlans === 'function') loadDataPlans();
+  };
+  m.classList.remove('hidden');
+};
+
+setInterval(function() {
+  var btns = document.querySelectorAll('button');
+  for (var i = 0; i < btns.length; i++) {
+    var b = btns[i];
+    if (b.textContent.trim() === 'Save' && !b.dataset.hasDel) {
+      var card = b.closest('div[style*="background"], div[class*="rounded"], div');
+      var row = b.parentElement;
+      if (row && row.parentElement && !row.dataset.hasDel) {
+        row.dataset.hasDel = '1';
+        b.dataset.hasDel = '1';
+        var header = row.parentElement.querySelector('p, div, span');
+        var title = header ? header.textContent.trim() : 'this plan';
+        var del = document.createElement('button');
+        del.type = 'button';
+        del.textContent = '✕';
+        del.style.cssText = 'padding:8px 10px;margin-left:5px;border-radius:8px;background:rgba(239,68,68,0.18);border:1px solid #ef4444;color:#f87171;font-weight:800;font-size:12px;';
+        del.onclick = (function(t, r) {
+          return function(e) {
+            e.preventDefault();
+            window.confirmDeletePlan(t, r);
+          };
+        })(title, row.parentElement);
+        row.appendChild(del);
+      }
+    }
+  }
+}, 1200);
+
