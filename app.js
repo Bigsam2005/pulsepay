@@ -1348,13 +1348,79 @@ window.openProPromoModal = () => {
   modal.classList.remove('hidden');
 };
 
+// === PHASE 11: PERSUASIVE PULSEPRO PROMO BANNER + COMING SOON BADGES ===
+const PRO_HOOKS = [
+  '💸 Save up to ₦300 on every 1GB • Wholesale MTN, Airtel & Glo rates!',
+  '⚡ Pays for itself in just 4 data purchases • Unlock ₦1,000/mo Pass',
+  '🎓 Built for heavy data users • Stop paying retail prices today!'
+];
+let proHookIdx = 0;
+let originalUpgradeHandler = null;
+setInterval(() => { proHookIdx = (proHookIdx + 1) % PRO_HOOKS.length; }, 3500);
+
+window.openProPromoModal = () => {
+  let modal = document.getElementById('proPromoModal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'proPromoModal';
+    modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.88);display:flex;align-items:flex-end;justify-content:center;z-index:80;';
+    modal.innerHTML = `<div class="modal-box" style="max-height:88vh;overflow-y:auto;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <h3 style="font-size:17px;font-weight:800;">👑 Why Upgrade to PulsePro?</h3>
+        <button onclick="document.getElementById('proPromoModal').classList.add('hidden')" style="width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,0.1);border:none;color:#fff;">✕</button>
+      </div>
+      <p style="font-size:12px;color:#cbd5e1;margin-bottom:12px;">Unlock true wholesale VTU prices for 30 days. Buy just <b>4 bundles</b> a month and your ₦1,000 pass pays for itself!</p>
+
+      <div style="background:#090d16;border:1px solid rgba(16,185,129,0.3);border-radius:12px;padding:12px;margin-bottom:12px;">
+        <p style="font-size:10px;font-weight:800;color:#34d399;letter-spacing:0.5px;margin-bottom:8px;">SAMPLE WHOLESALE SAVINGS (30 DAYS)</p>
+        <div style="display:flex;justify-content:space-between;font-size:12px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,0.06);">
+          <span style="color:#e2e8f0;">MTN 1GB SME</span>
+          <span><s style="color:#94a3b8;">₦550</s> → <b style="color:#34d399;">Wholesale Rate</b></span>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:12px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,0.06);">
+          <span style="color:#e2e8f0;">MTN 2GB / 5GB</span>
+          <span style="color:#34d399;font-weight:700;">Save ₦250 – ₦600/bundle</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:12px;padding-top:6px;">
+          <span style="color:#e2e8f0;">Airtel & Glo Bundles</span>
+          <span style="color:#34d399;font-weight:700;">Instant Pro Discount</span>
+        </div>
+      </div>
+
+      <div style="background:rgba(16,185,129,0.1);border:1px dashed rgba(16,185,129,0.4);border-radius:10px;padding:10px;margin-bottom:14px;font-size:11px;color:#a7f3d0;">
+        ✅ <b>Zero Hidden Fees:</b> Valid for 30 full days across unlimited data purchases.
+      </div>
+
+      <button id="confirmProUpgradeBtn" class="pro-gradient" style="width:100%;padding:14px;border-radius:12px;font-weight:800;font-size:13px;color:#fff;border:none;">🚀 Activate PulsePro Pass — ₦1,000/mo</button>
+    </div>`;
+    document.body.appendChild(modal);
+  }
+  document.getElementById('confirmProUpgradeBtn').onclick = () => {
+    modal.classList.add('hidden');
+    if (typeof originalUpgradeHandler === 'function') {
+      originalUpgradeHandler();
+    } else if (typeof upgradePro === 'function') {
+      upgradePro();
+    } else if (typeof buyPulsePro === 'function') {
+      buyPulsePro();
+    } else {
+      showToast('Ensure you have ₦1,000 in your wallet to activate PulsePro!');
+    }
+  };
+  modal.classList.remove('hidden');
+};
+
 setInterval(() => {
-  if (!profile) return;
-  // 1. Find PulsePro Pass card directly by text and upgrade it to persuasive rotating promo
+  const mainApp = document.getElementById('mainApp');
+  if (!profile || !mainApp || mainApp.classList.contains('hidden')) return;
+
+  // 1. Upgrade ONLY the home screen PulsePro Pass card (never touch login buttons)
   if (!profile.is_pro) {
-    document.querySelectorAll('#mainApp div').forEach(card => {
-      const txt = (card.textContent || '');
-      if (txt.includes('PULSEPRO') && txt.includes('Upgrade') && card.offsetHeight > 40 && card.offsetHeight < 150) {
+    const upgBtn = Array.from(mainApp.querySelectorAll('button')).find(b => b.textContent.trim() === 'Upgrade');
+    if (upgBtn) {
+      if (!originalUpgradeHandler && upgBtn.onclick) originalUpgradeHandler = upgBtn.onclick;
+      const card = upgBtn.closest('div[style*="border"], div[class*="rounded"], div');
+      if (card && card.offsetHeight > 45 && card.offsetHeight < 160) {
         card.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;">
           <div>
             <p style="font-size:10px;font-weight:800;letter-spacing:0.6px;color:#fef08a;">👑 PULSEPRO WHOLESALE PASS • ₦1,000/MO</p>
@@ -1364,21 +1430,25 @@ setInterval(() => {
           <button onclick="openProPromoModal()" style="padding:8px 11px;border-radius:10px;background:#fff;color:#065f46;font-size:11px;font-weight:800;border:none;white-space:nowrap;flex-shrink:0;">Why Pro?</button>
         </div>`;
       }
-    });
+    }
   }
 
-  // 2. Mark Exam Pins & Bills/TV as Coming Soon
-  document.querySelectorAll('#mainApp button, #mainApp div').forEach(el => {
+  // 2. Mark Exam Pins & Bills/TV grid tiles as Coming Soon
+  mainApp.querySelectorAll('button, div').forEach(el => {
     const t = (el.textContent || '').trim();
-    if (el.children.length <= 4 && t.length < 22 && (t.includes('Exam Pins') || t.includes('Bills & TV')) && !el.dataset.soonMarked) {
+    if ((t === 'Exam Pins' || t === 'Bills & TV') && el.offsetHeight > 45 && el.offsetHeight < 110 && !el.dataset.soonMarked) {
       el.dataset.soonMarked = '1';
+      el.style.position = 'relative';
       el.style.opacity = '0.72';
-      el.innerHTML += `<span style="display:inline-block;margin-top:3px;font-size:8px;padding:1px 5px;border-radius:5px;background:rgba(245,158,11,0.2);color:#fbbf24;font-weight:700;">SOON</span>`;
+      const badge = document.createElement('span');
+      badge.textContent = 'SOON';
+      badge.style.cssText = 'position:absolute;top:6px;right:6px;font-size:8px;padding:1px 5px;border-radius:5px;background:rgba(245,158,11,0.22);color:#fbbf24;font-weight:800;';
+      el.appendChild(badge);
       el.onclick = (e) => {
         e.preventDefault();
         e.stopPropagation();
-        showToast('⏳ ' + t.replace('SOON', '').trim() + ' coming soon! Enjoy fast Data & Airtime today.');
+        showToast('⏳ ' + t + ' coming soon! Enjoy fast Data & Airtime today.');
       };
     }
   });
-}, 1200);
+}, 1000);
