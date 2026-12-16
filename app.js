@@ -1779,7 +1779,161 @@ window.executeAdminWalletAdj = async () => {
   showToast(`✅ ${action.toUpperCase()} of ₦${amount.toLocaleString()} complete!`);
   await refreshInspectedUserTx(admSelectedUser.id);
 };
+// === PHASE 15: COMPACT 5-ITEM RECENT ACTIVITY + RECEIPT MODAL + SEE ALL ===
+window.openTxReceiptModal = (tx) => {
+  if (!tx) return;
+  let m = document.getElementById('txReceiptModal');
+  if (!m) {
+    m = document.createElement('div');
+    m.id = 'txReceiptModal';
+    m.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.88);display:flex;align-items:flex-end;justify-content:center;z-index:92;';
+    m.innerHTML = `
+      <div class="modal-box" style="border-top:2px solid #10b981;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+          <h3 style="font-size:16px;font-weight:800;color:#fff;">🧾 Transaction Receipt</h3>
+          <button onclick="document.getElementById('txReceiptModal').classList.add('hidden')" style="width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,0.1);border:none;color:#fff;">✕</button>
+        </div>
+        <div id="txReceiptBody" style="background:#090d16;border:1px solid rgba(255,255,255,0.08);border-radius:14px;padding:14px;margin-bottom:14px;"></div>
+        <div style="display:flex;gap:10px;">
+          <button id="copyTxRefBtn" style="flex:1;padding:12px;border-radius:12px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.15);color:#fff;font-weight:700;font-size:12px;">📋 Copy Details</button>
+          <button onclick="document.getElementById('txReceiptModal').classList.add('hidden')" class="pro-gradient" style="flex:1;padding:12px;border-radius:12px;border:none;color:#fff;font-weight:800;font-size:12px;">Done</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(m);
+  }
 
+  const isCredit = tx.type === 'credit';
+  const dt = tx.created_at
+    ? new Date(tx.created_at).toLocaleString('en-NG', {
+        weekday: 'short',
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit'
+      })
+    : 'Just now';
+
+  const cleanRef = (tx.sub || 'N/A').replace(/^Ref:\s*/i, '');
+
+  document.getElementById('txReceiptBody').innerHTML = `
+    <div style="text-align:center;padding-bottom:12px;border-bottom:1px dashed rgba(255,255,255,0.12);margin-bottom:12px;">
+      <p style="font-size:11px;color:#94a3b8;text-transform:uppercase;letter-spacing:0.5px;">${isCredit ? 'Wallet Credit' : 'Wallet Debit'}</p>
+      <p style="font-size:26px;font-weight:900;color:${isCredit ? '#34d399' : '#fff'};margin-top:4px;">
+        ${isCredit ? '+' : '-'}₦${Math.abs(Number(tx.amount || 0)).toLocaleString()}
+      </p>
+      <span style="display:inline-block;margin-top:4px;padding:2px 8px;border-radius:99px;font-size:10px;font-weight:700;background:rgba(16,185,129,0.15);color:#34d399;">✓ Completed</span>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:9px;font-size:12px;">
+      <div style="display:flex;justify-content:space-between;gap:12px;">
+        <span style="color:#94a3b8;">Description</span>
+        <span style="color:#fff;font-weight:700;text-align:right;">${tx.title || 'Transaction'}</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;gap:12px;">
+        <span style="color:#94a3b8;">Date & Time</span>
+        <span style="color:#e2e8f0;font-weight:600;text-align:right;">${dt}</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;gap:12px;">
+        <span style="color:#94a3b8;">Reference / Info</span>
+        <span style="color:#34d399;font-family:monospace;font-size:11px;text-align:right;word-break:break-all;">${cleanRef}</span>
+      </div>
+    </div>
+  `;
+
+  document.getElementById('copyTxRefBtn').onclick = () => {
+    const receiptText = `PulsePay Receipt\n${tx.title}\nAmount: ${isCredit ? '+' : '-'}₦${Math.abs(Number(tx.amount)).toLocaleString()}\nDate: ${dt}\nRef: ${cleanRef}`;
+    navigator.clipboard?.writeText(receiptText);
+    showToast('📋 Receipt copied!');
+  };
+
+  m.classList.remove('hidden');
+};
+
+window.openAllTransactionsModal = async () => {
+  let m = document.getElementById('allTxModal');
+  if (!m) {
+    m = document.createElement('div');
+    m.id = 'allTxModal';
+    m.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.88);display:flex;align-items:flex-end;justify-content:center;z-index:88;';
+    m.innerHTML = `
+      <div class="modal-box" style="max-height:86vh;overflow-y:auto;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+          <h3 style="font-size:16px;font-weight:800;">📜 Full Transaction History</h3>
+          <button onclick="document.getElementById('allTxModal').classList.add('hidden')" style="width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,0.1);border:none;color:#fff;">✕</button>
+        </div>
+        <div id="allTxModalList" style="display:flex;flex-direction:column;gap:8px;">
+          <p style="font-size:12px;color:#94a3b8;text-align:center;padding:16px;">Loading history...</p>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(m);
+  }
+  m.classList.remove('hidden');
+
+  const { data: fullTxs } = await supabase
+    .from('transactions')
+    .select('*')
+    .eq('user_id', currentUser.id)
+    .order('created_at', { ascending: false })
+    .limit(50);
+
+  const list = fullTxs || transactions || [];
+  window._fullTxCache = list;
+
+  const box = document.getElementById('allTxModalList');
+  if (!list.length) {
+    box.innerHTML = '<p style="font-size:12px;color:#94a3b8;text-align:center;padding:16px;">No transactions recorded yet.</p>';
+    return;
+  }
+
+  box.innerHTML = list.map((tx, idx) => {
+    const shortDate = tx.created_at
+      ? new Date(tx.created_at).toLocaleDateString('en-NG', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+      : '';
+    return `
+      <div onclick="openTxReceiptModal(window._fullTxCache[${idx}])" class="glass-card" style="display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-radius:14px;cursor:pointer;">
+        <div style="max-width:72%;">
+          <p style="font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${tx.title}</p>
+          <p style="font-size:10.5px;color:#94a3b8;margin-top:2px;">${shortDate} • Tap for receipt</p>
+        </div>
+        <span style="font-size:13px;font-weight:800;color:${tx.type === 'credit' ? '#34d399' : '#fff'};">
+          ${tx.type === 'credit' ? '+' : '-'}₦${Math.abs(Number(tx.amount)).toLocaleString()}
+        </span>
+      </div>
+    `;
+  }).join('');
+};
+
+// Override renderUI so Home shows only 5 clean tappable items + "See All" button
+const _origRenderUI_P15 = renderUI;
+renderUI = function () {
+  _origRenderUI_P15();
+  const txList = document.getElementById('txList');
+  if (!txList || !transactions || transactions.length === 0) return;
+
+  const recentFive = transactions.slice(0, 5);
+  txList.innerHTML = recentFive.map((tx, idx) => {
+    const shortDate = tx.created_at
+      ? new Date(tx.created_at).toLocaleDateString('en-NG', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+      : '';
+    return `
+      <div onclick="openTxReceiptModal(transactions[${idx}])" class="glass-card" style="display:flex;justify-content:space-between;align-items:center;padding:13px 14px;border-radius:16px;cursor:pointer;">
+        <div style="max-width:72%;">
+          <p style="font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${tx.title}</p>
+          <p style="font-size:11px;color:#94a3b8;margin-top:2px;">${shortDate || (tx.sub || '')} • Tap for receipt</p>
+        </div>
+        <span style="font-size:13px;font-weight:700;color:${tx.type === 'credit' ? '#34d399' : '#fff'};">
+          ${tx.type === 'credit' ? '+' : '-'}₦${Math.abs(Number(tx.amount)).toLocaleString()}
+        </span>
+      </div>
+    `;
+  }).join('') + (transactions.length > 5
+    ? `<button type="button" onclick="openAllTransactionsModal()" style="width:100%;margin-top:4px;padding:10px;border-radius:12px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);color:#34d399;font-size:12px;font-weight:700;">View All Transactions (${transactions.length}+) →</button>`
+    : '');
+};
+  
 
 
 
