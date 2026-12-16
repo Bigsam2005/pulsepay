@@ -3025,6 +3025,22 @@ setTimeout(placeApkButtonAtBottom, 450);
     }
   }).catch(closeBoot);
 })();
+// === PHASE 25: SMART IPHONE (iOS) VS ANDROID INSTALL BUTTON ON LOGIN ===
+setTimeout(() => {
+  const wrap = document.getElementById('downloadApkLoginBtn');
+  if (!wrap) return;
+
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+  if (!isIOS) return;
+
+  wrap.innerHTML = `
+    <button type="button" onclick="alert('📲 Install PulsePay on iPhone:\\n\\n1. Open this link in Safari\\n2. Tap the Share icon (⬆️) at the bottom\\n3. Scroll down & tap \"Add to Home Screen\"')" style="display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:12px 14px;border-radius:12px;background:rgba(16,185,129,0.14);border:1px solid rgba(16,185,129,0.4);color:#34d399;font-size:13px;font-weight:800;cursor:pointer;">
+      🍎 Install PulsePay on iPhone
+    </button>
+    <p style="font-size:10.5px;color:#64748b;margin-top:6px;">Works full-screen via Safari • No App Store needed</p>
+  `;
+}, 600);
+
 
 
 
