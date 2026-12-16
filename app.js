@@ -1746,6 +1746,40 @@ window.executeAdminWalletAdj = async () => {
   showToast(`✅ ${action.toUpperCase()} of ₦${amount.toLocaleString()} complete!`);
   await refreshInspectedUserTx(admSelectedUser.id);
 };
+// === PHASE 14 SECURITY UPGRADE: ADMIN PASSCODE & SOLE FOUNDER LOCK ===
+window.executeAdminWalletAdj = async () => {
+  if (!admSelectedUser) return;
+  const action = document.getElementById('admAdjType').value;
+  const amount = Number(document.getElementById('admAdjAmt').value);
+  const reason = (document.getElementById('admAdjReason').value || '').trim();
+
+  if (!amount || amount <= 0) return showToast('Enter a valid amount');
+  if (reason.length < 3) return showToast('Enter a clear support ticket reason');
+
+  const passcode = window.prompt(`Enter your secret Admin Passcode to ${action.toUpperCase()} ₦${amount.toLocaleString()} for ${admSelectedUser.full_name}:`);
+  if (!passcode) return;
+
+  showToast('⏳ Verifying passcode & updating wallet...');
+  const { data, error } = await supabase.rpc('admin_adjust_user_wallet', {
+    p_target_user_id: admSelectedUser.id,
+    p_action: action,
+    p_amount: amount,
+    p_reason: reason,
+    p_admin_passcode: passcode.trim()
+  });
+
+  if (error) return showToast('❌ ' + error.message);
+
+  admSelectedUser.balance = data.new_balance;
+  const balEl = document.getElementById('admInspBal');
+  if (balEl) balEl.textContent = '₦' + Number(data.new_balance).toLocaleString();
+  document.getElementById('admAdjAmt').value = '';
+  document.getElementById('admAdjReason').value = '';
+
+  showToast(`✅ ${action.toUpperCase()} of ₦${amount.toLocaleString()} complete!`);
+  await refreshInspectedUserTx(admSelectedUser.id);
+};
+
 
 
 
