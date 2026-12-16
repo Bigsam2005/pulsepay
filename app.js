@@ -2971,6 +2971,34 @@ function placeApkButtonAtBottom() {
 }
 
 setTimeout(placeApkButtonAtBottom, 450);
+// === PHASE 24C: WAIT FOR SUPABASE SESSION BEFORE HIDING SPLASH ===
+(function lockSplashUntilSessionChecked() {
+  const splash = document.getElementById('pulseSessionSplash');
+  if (!splash) return;
+
+  // Keep splash visible until Supabase finishes checking saved login
+  supabase.auth.getSession().then(({ data }) => {
+    if (data?.session) {
+      // User is logged in: wait until mainApp is visible, then fade splash out smoothly
+      const waitHome = setInterval(() => {
+        const mainApp = document.getElementById('mainApp');
+        if (mainApp && !mainApp.classList.contains('hidden')) {
+          clearInterval(waitHome);
+          splash.style.opacity = '0';
+          setTimeout(() => splash.remove(), 250);
+        }
+      }, 60);
+      setTimeout(() => { clearInterval(waitHome); splash.remove(); }, 3500);
+    } else {
+      // Genuinely logged out: reveal Login screen immediately
+      splash.style.opacity = '0';
+      setTimeout(() => splash.remove(), 220);
+    }
+  }).catch(() => {
+    splash.remove();
+  });
+})();
+
 
 
 
