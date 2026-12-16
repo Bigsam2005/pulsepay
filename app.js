@@ -1580,5 +1580,172 @@ setInterval(function() {
   }
   btn.style.display = 'block';
 }, 1000);
+// === PHASE 14: ADMIN USER LOOKUP & MANUAL CREDIT / DISPUTE RESOLUTION ===
+let admSelectedUser = null;
+
+function injectAdminUserLookup() {
+  const modalBox = document.querySelector('#adminModal .modal-box');
+  if (!modalBox || document.getElementById('admUserLookupSection')) return;
+
+  const section = document.createElement('div');
+  section.id = 'admUserLookupSection';
+  section.style.cssText = 'background:#090d16;border:1px solid rgba(16,185,129,0.3);border-radius:14px;padding:12px;margin-bottom:14px;';
+  section.innerHTML = `
+    <p style="font-size:12px;font-weight:800;color:#34d399;margin-bottom:6px;">🔍 User Lookup & Dispute Resolution</p>
+    <div style="display:flex;gap:6px;margin-bottom:8px;">
+      <input id="admUserSearchInput" placeholder="Name, Phone, or PULSE-XXX..." style="flex:1;margin:0;padding:8px 10px;font-size:12px;" />
+      <button type="button" onclick="searchUsersAdmin()" style="padding:8px 12px;border-radius:10px;background:#10b981;border:none;color:#06281e;font-weight:800;font-size:12px;">Search</button>
+    </div>
+    <div id="admUserResults" style="display:flex;flex-direction:column;gap:6px;"></div>
+    <div id="admUserInspector" class="hidden" style="margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.08);"></div>
+  `;
+
+  const summaryGrid = modalBox.children[1];
+  if (summaryGrid) {
+    summaryGrid.after(section);
+  } else {
+    modalBox.appendChild(section);
+  }
+}
+
+setInterval(injectAdminUserLookup, 800);
+
+window.searchUsersAdmin = async () => {
+  const q = (document.getElementById('admUserSearchInput')?.value || '').trim();
+  if (q.length < 2) return showToast('Enter at least 2 characters to search');
+
+  const resultsBox = document.getElementById('admUserResults');
+  const inspector = document.getElementById('admUserInspector');
+  inspector.classList.add('hidden');
+  resultsBox.innerHTML = '<p style="font-size:11px;color:#94a3b8;">Searching users...</p>';
+
+  const { data, error } = await supabase.rpc('admin_search_users', { p_query: q });
+  if (error) {
+    resultsBox.innerHTML = '';
+    return showToast('❌ ' + error.message);
+  }
+
+  if (!data || data.length === 0) {
+    resultsBox.innerHTML = '<p style="font-size:11px;color:#f87171;">No user found matching "' + q + '"</p>';
+    return;
+  }
+
+  window._admFoundUsers = data;
+  resultsBox.innerHTML = data.map((u, idx) => `
+    <div onclick="inspectUserAdmin(${idx})" style="padding:9px 10px;border-radius:10px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);display:flex;justify-content:space-between;align-items:center;cursor:pointer;">
+      <div>
+        <div style="font-size:12px;font-weight:700;color:#fff;">${u.full_name || 'User'} ${u.is_pro ? '<span style="color:#fbbf24;font-size:10px;">👑 PRO</span>' : ''}</div>
+        <div style="font-size:10px;color:#94a3b8;">${u.phone || ''} • <span style="color:#34d399;">${u.referral_code || ''}</span></div>
+      </div>
+      <div style="text-align:right;">
+        <div style="font-size:12px;font-weight:800;color:#34d399;">₦${Number(u.balance).toLocaleString()}</div>
+        <div style="font-size:9px;color:#94a3b8;">Inspect →</div>
+      </div>
+    </div>
+  `).join('');
+};
+
+window.inspectUserAdmin = async (idx) => {
+  const u = (window._admFoundUsers || [])[idx];
+  if (!u) return;
+  admSelectedUser = u;
+
+  const resultsBox = document.getElementById('admUserResults');
+  const inspector = document.getElementById('admUserInspector');
+  resultsBox.innerHTML = '';
+  inspector.classList.remove('hidden');
+
+  inspector.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <div>
+        <p style="font-size:13px;font-weight:800;color:#fff;">${u.full_name} <span style="font-size:10px;color:#34d399;">(${u.referral_code})</span></p>
+        <p style="font-size:11px;color:#94a3b8;">${u.phone} • ${u.is_pro ? '👑 PulsePro Active' : 'Regular Plan'}</p>
+      </div>
+      <button type="button" onclick="document.getElementById('admUserInspector').classList.add('hidden')" style="font-size:10px;color:#94a3b8;background:none;border:none;">Close ✕</button>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px;">
+      <div style="background:rgba(255,255,255,0.04);padding:8px;border-radius:9px;">
+        <p style="font-size:9px;color:#94a3b8;">MAIN WALLET</p>
+        <p id="admInspBal" style="font-size:14px;font-weight:800;color:#34d399;">₦${Number(u.balance).toLocaleString()}</p>
+      </div>
+      <div style="background:rgba(255,255,255,0.04);padding:8px;border-radius:9px;">
+        <p style="font-size:9px;color:#94a3b8;">DATA VAULT</p>
+        <p style="font-size:14px;font-weight:800;color:#60a5fa;">₦${Number(u.vault).toLocaleString()}</p>
+      </div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 2fr;gap:6px;margin-bottom:6px;">
+      <select id="admAdjType" style="margin:0;padding:8px;font-size:11px;background:#0f172a;color:#fff;border:1px solid rgba(255,255,255,0.15);border-radius:8px;">
+        <option value="credit">+ Credit</option>
+        <option value="debit">- Debit</option>
+      </select>
+      <input id="admAdjAmt" type="number" placeholder="Amount (₦)" style="margin:0;padding:8px;font-size:11px;" />
+    </div>
+    <input id="admAdjReason" placeholder="Reason (e.g. WhatsApp ticket - delayed deposit)" style="margin:0 0 8px;padding:8px;font-size:11px;width:100%;" />
+    <button type="button" onclick="executeAdminWalletAdj()" class="pro-gradient" style="width:100%;padding:9px;font-size:12px;font-weight:800;margin-bottom:10px;">Apply Wallet Adjustment</button>
+
+    <p style="font-size:10px;font-weight:700;color:#94a3b8;margin-bottom:4px;">RECENT TRANSACTIONS</p>
+    <div id="admUserTxList" style="display:flex;flex-direction:column;gap:5px;max-height:140px;overflow-y:auto;">
+      <p style="font-size:10px;color:#64748b;">Loading history...</p>
+    </div>
+  `;
+
+  await refreshInspectedUserTx(u.id);
+};
+
+async function refreshInspectedUserTx(userId) {
+  const txBox = document.getElementById('admUserTxList');
+  if (!txBox) return;
+  const { data: txs, error } = await supabase.rpc('admin_get_user_transactions', { p_user_id: userId, p_limit: 8 });
+  if (error || !txs || txs.length === 0) {
+    txBox.innerHTML = '<p style="font-size:10px;color:#64748b;">No transactions found.</p>';
+    return;
+  }
+  txBox.innerHTML = txs.map(t => `
+    <div style="display:flex;justify-content:space-between;align-items:center;font-size:10px;padding:5px 7px;background:rgba(255,255,255,0.03);border-radius:7px;">
+      <div style="max-width:72%;">
+        <div style="font-weight:700;color:#e2e8f0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${t.title}</div>
+        <div style="color:#64748b;">${t.sub || ''}</div>
+      </div>
+      <div style="font-weight:800;color:${t.type === 'credit' ? '#34d399' : '#f87171'};">
+        ${t.type === 'credit' ? '+' : '-'}₦${Number(t.amount).toLocaleString()}
+      </div>
+    </div>
+  `).join('');
+}
+
+window.executeAdminWalletAdj = async () => {
+  if (!admSelectedUser) return;
+  const action = document.getElementById('admAdjType').value;
+  const amount = Number(document.getElementById('admAdjAmt').value);
+  const reason = (document.getElementById('admAdjReason').value || '').trim();
+
+  if (!amount || amount <= 0) return showToast('Enter a valid amount');
+  if (reason.length < 3) return showToast('Enter a clear support ticket reason');
+
+  const ok = window.confirm(`Confirm ${action.toUpperCase()} of ₦${amount.toLocaleString()} for ${admSelectedUser.full_name}?\nReason: ${reason}`);
+  if (!ok) return;
+
+  showToast('⏳ Updating wallet...');
+  const { data, error } = await supabase.rpc('admin_adjust_user_wallet', {
+    p_target_user_id: admSelectedUser.id,
+    p_action: action,
+    p_amount: amount,
+    p_reason: reason
+  });
+
+  if (error) return showToast('❌ ' + error.message);
+
+  admSelectedUser.balance = data.new_balance;
+  const balEl = document.getElementById('admInspBal');
+  if (balEl) balEl.textContent = '₦' + Number(data.new_balance).toLocaleString();
+  document.getElementById('admAdjAmt').value = '';
+  document.getElementById('admAdjReason').value = '';
+
+  showToast(`✅ ${action.toUpperCase()} of ₦${amount.toLocaleString()} complete!`);
+  await refreshInspectedUserTx(admSelectedUser.id);
+};
+
 
 
