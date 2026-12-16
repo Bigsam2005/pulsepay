@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "app.vercel.pulsepay_sigma.twa",
+        "sha256_cert_fingerprints": ["82:53:FC:FD:92:B2:5A:A3:FF:9D:48:AD:98:AD:1B:55:6D:53:B2:9A:6C:FC:48:B9:BD:9B:43:73:08:6C:B8:93"]
+      }
+    }]
