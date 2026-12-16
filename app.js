@@ -1933,7 +1933,36 @@ renderUI = function () {
     ? `<button type="button" onclick="openAllTransactionsModal()" style="width:100%;margin-top:4px;padding:10px;border-radius:12px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);color:#34d399;font-size:12px;font-weight:700;">View All Transactions (${transactions.length}+) →</button>`
     : '');
 };
-  
+  // === PHASE 15 FIX: MAKE HOME 5 TRANSACTIONS TAPPABLE ===
+const _origRenderUI_P15Fix = renderUI;
+renderUI = function () {
+  _origRenderUI_P15Fix();
+  const txList = document.getElementById('txList');
+  if (!txList || !transactions || transactions.length === 0) return;
+
+  const recentFive = transactions.slice(0, 5);
+  window._homeTxCache = recentFive;
+
+  txList.innerHTML = recentFive.map((tx, idx) => {
+    const shortDate = tx.created_at
+      ? new Date(tx.created_at).toLocaleDateString('en-NG', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+      : '';
+    return `
+      <div onclick="openTxReceiptModal(window._homeTxCache[${idx}])" class="glass-card" style="display:flex;justify-content:space-between;align-items:center;padding:13px 14px;border-radius:16px;cursor:pointer;">
+        <div style="max-width:72%;">
+          <p style="font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${tx.title}</p>
+          <p style="font-size:11px;color:#94a3b8;margin-top:2px;">${shortDate || (tx.sub || '')} • Tap for receipt</p>
+        </div>
+        <span style="font-size:13px;font-weight:700;color:${tx.type === 'credit' ? '#34d399' : '#fff'};">
+          ${tx.type === 'credit' ? '+' : '-'}₦${Math.abs(Number(tx.amount)).toLocaleString()}
+        </span>
+      </div>
+    `;
+  }).join('') + (transactions.length > 5
+    ? `<button type="button" onclick="openAllTransactionsModal()" style="width:100%;margin-top:4px;padding:10px;border-radius:12px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);color:#34d399;font-size:12px;font-weight:700;">View All Transactions (${transactions.length}+) →</button>`
+    : '');
+};
+
 
 
 
