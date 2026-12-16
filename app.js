@@ -2205,6 +2205,35 @@ window.selectNetwork = (net) => {
     window.selectCategory('SME');
   }
 };
+// === PHASE 17B: SCROLLABLE FULL-CATALOG GRID & SMART TAB AUTO-SWITCH ===
+const _origRenderDynamic_P17B = renderDynamicPlans;
+renderDynamicPlans = function () {
+  const box = document.getElementById('plansContainer');
+  if (!box || !livePlans.length) return;
+
+  let filtered = livePlans.filter(p => p.network === selectedNetwork && p.category === selectedCategory);
+
+  // If current category has 0 plans for this network (e.g. Airtel SME), auto-jump to Gifting (Awoof/Direct)
+  if (!filtered.length) {
+    const fallback = livePlans.filter(p => p.network === selectedNetwork && p.category === 'Gifting');
+    if (fallback.length) {
+      selectedCategory = 'Gifting';
+      document.querySelectorAll('.cat-btn').forEach(b => {
+        const active = b.dataset.cat === 'Gifting';
+        b.style.borderColor = active ? '#10b981' : 'rgba(255,255,255,0.12)';
+        b.style.color = active ? '#34d399' : '#cbd5e1';
+      });
+      filtered = fallback;
+    }
+  }
+
+  // Make plan grid cleanly scrollable so 25+ plans fit comfortably on mobile screens
+  box.style.maxHeight = '42vh';
+  box.style.overflowY = 'auto';
+  box.style.paddingRight = '2px';
+
+  if (_origRenderDynamic_P17B) _origRenderDynamic_P17B();
+};
 
 
 
