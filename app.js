@@ -2466,6 +2466,155 @@ function enforceElevenDigitPhones() {
 }
 
 setInterval(enforceElevenDigitPhones, 600);
+// === PHASE 22: SMART LAST-ORDER REBUY + 10-MIN DOUBLE-BUY GUARD + LOCK-SCREEN ALERTS ===
+
+// 1. Lift Support button cleanly above PulsePro banner
+setInterval(() => {
+  const supBtn = document.getElementById('pulseSupportFab');
+  if (supBtn) supBtn.style.bottom = '155px';
+}, 500);
+
+// 2. Smart Dynamic 1-Tap Rebuy (Reads user's actual last Data or Airtime purchase)
+function getLastUserOrder() {
+  if (!transactions || !transactions.length) return null;
+  return transactions.find(t =>
+    t.type === 'debit' &&
+    t.title &&
+    !t.title.includes('PulseSend') &&
+    !t.title.includes('PulsePro') &&
+    !t.title.includes('Vault') &&
+    !t.title.includes('Admin')
+  ) || null;
+}
+
+function updateSmartRebuyBanner() {
+  const priceEl = document.getElementById('rebuyPriceText');
+  const phoneEl = document.getElementById('rebuyPhoneText');
+  if (!priceEl || !phoneEl) return;
+
+  const card = priceEl.closest('.glass-card') || phoneEl.parentElement?.parentElement;
+  const titleEl = card ? card.querySelector('p, div, span') : null;
+  const actionBtn = card ? card.querySelector('button') : null;
+
+  const lastOrder = getLastUserOrder();
+  if (!lastOrder) {
+    if (titleEl && titleEl.textContent.includes('1-Tap Rebuy')) {
+      titleEl.textContent = '⚡ Quick Start: Instant Data & Airtime';
+    }
+    phoneEl.textContent = 'No recent order yet';
+    priceEl.textContent = 'Tap to buy';
+    if (actionBtn) {
+      actionBtn.textContent = 'Start →';
+      actionBtn.onclick = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        window.openDataModal();
+      };
+    }
+    return;
+  }
+
+  // Show actual last order details
+  if (titleEl && (titleEl.textContent.includes('1-Tap Rebuy') || titleEl.textContent.includes('Quick Start'))) {
+    titleEl.textContent = '⚡ 1-Tap Rebuy: ' + lastOrder.title;
+  }
+  const phoneMatch = (lastOrder.sub || '').match(/0\d{10}/);
+  const targetPhone = phoneMatch ? phoneMatch[0] : (profile?.phone || '');
+  phoneEl.textContent = targetPhone;
+  priceEl.textContent = '₦' + Math.abs(Number(lastOrder.amount || 0)).toLocaleString();
+
+  if (actionBtn) {
+    actionBtn.textContent = 'Buy →';
+    actionBtn.onclick = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      window.quickRebuy();
+    };
+  }
+}
+
+setInterval(updateSmartRebuyBanner, 1000);
+
+// 3. 10-Minute Duplicate Purchase Warning Helper
+function checkRecentDuplicateOrder(targetPhone, amount) {
+  if (!transactions || !transactions.length) return null;
+  const tenMinsAgo = Date.now() - 10 * 60 * 1000;
+
+  return transactions.find(t => {
+    if (t.type !== 'debit' || !t.created_at) return false;
+    const txTime = new Date(t.created_at).getTime();
+    if (txTime < tenMinsAgo) return false;
+    const sameAmt = Math.abs(Number(t.amount)) === Number(amount);
+    const samePhone = (t.sub || '').includes(targetPhone) || targetPhone === profile?.phone;
+    return sameAmt && samePhone;
+  }) || null;
+}
+
+// Wrap executeVtuPurchase so every Data order (including 1-Tap Rebuy) checks for duplicates
+const _origExecVtu_P22 = executeVtuPurchase;
+executeVtuPurchase = async function (network, planId, planName, phone, price, pin) {
+  const dup = checkRecentDuplicateOrder(phone, price);
+  if (dup) {
+    const minsAgo = Math.max(1, Math.round((Date.now() - new Date(dup.created_at).getTime()) / 60000));
+    const ok = window.confirm(
+      `⚠️ Duplicate Order Warning!\n\n` +
+      `You already bought "${dup.title}" (₦${price}) for ${phone} about ${minsAgo} min(s) ago.\n\n` +
+      `Tap OK ONLY if you want to buy it a second time.`
+    );
+    if (!ok) return;
+  }
+  return _origExecVtu_P22(network, planId, planName, phone, price, pin);
+};
+
+// Update quickRebuy to re-order the user's actual last bundle (or open Buy Data if none)
+window.quickRebuy = async () => {
+  const lastOrder = getLastUserOrder();
+  if (!lastOrder) return window.openDataModal();
+
+  if (!livePlans.length) await fetchLivePlans();
+  const matchedPlan = (livePlans || []).find(p =>
+    lastOrder.title.toLowerCase().includes(p.network.toLowerCase()) &&
+    lastOrder.title.toLowerCase().includes(p.name.toLowerCase())
+  );
+
+  if (!matchedPlan) {
+    showToast('Opening Buy Data to confirm your bundle...');
+    return window.openDataModal();
+  }
+
+  const phoneMatch = (lastOrder.sub || '').match(/0\d{10}/);
+  const targetPhone = phoneMatch ? phoneMatch[0] : profile.phone;
+  const price = Number(profile?.is_pro ? matchedPlan.pro_price : matchedPlan.regular_price);
+
+  if (Number(profile.balance) < price) return showToast('Insufficient wallet balance');
+
+  requestPin(`1-Tap Rebuy: ${matchedPlan.network} ${matchedPlan.name} for ${targetPhone} (₦${price})`, async () => {
+    const pin = document.getElementById('pinInput').value;
+    await executeVtuPurchase(matchedPlan.network, matchedPlan.id, matchedPlan.name, targetPhone, price, pin);
+  });
+};
+
+// 4. Lock-Screen Notification Permission & Sweet Promo Banner Trigger
+window.enablePulseNotifications = async () => {
+  if (!('Notification' in window)) {
+    return showToast('Tap Chrome menu (⋮) → "Add to Home screen" to install PulsePay!');
+  }
+  const perm = await Notification.requestPermission();
+  if (perm === 'granted') {
+    showToast('🔔 Lock-screen alerts enabled!');
+    if ('serviceWorker' in navigator) {
+      const reg = await navigator.serviceWorker.ready;
+      reg.showNotification('⚡ PulsePay Alerts Active!', {
+        body: `Hey ${(profile?.full_name || 'Boss').split(' ')[0]}, you'll now get instant receipts & Awoof data deals right here!`,
+        icon: '/icon-192.png',
+        badge: '/icon-192.png'
+      });
+    }
+  } else {
+    showToast('Enable notifications in Chrome site settings to get promo alerts.');
+  }
+};
+                                     
 
 
 
