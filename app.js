@@ -2393,6 +2393,48 @@ function applyHomeAndInputPolish() {
 }
 
 setInterval(applyHomeAndInputPolish, 600);
+// === PHASE 20: PAYSTACK DEPOSIT & MAX BALANCE GUARD (MIN ₦100 KEPT) ===
+const _origPayWithPaystack_P20 = window.payWithPaystack;
+window.payWithPaystack = async () => {
+  const amount = Number(document.getElementById('fundAmountInput')?.value || 0);
+  if (!amount || amount < 100) {
+    return showToast('Enter at least ₦100');
+  }
+
+  showToast('⏳ Checking deposit limit...');
+  const { data, error } = await supabase.rpc('check_deposit_limits', { p_amount: amount });
+
+  if (error) {
+    return showToast('❌ ' + error.message);
+  }
+  if (!data?.allowed) {
+    return showToast('⚠️ ' + (data?.reason || 'Deposit exceeds limit'));
+  }
+
+  if (_origPayWithPaystack_P20) _origPayWithPaystack_P20();
+};
+
+// Display clear limit info inside the Add Money modal
+const _origOpenFundModal_P20 = window.openFundModal;
+window.openFundModal = () => {
+  if (_origOpenFundModal_P20) _origOpenFundModal_P20();
+  const modal = document.getElementById('fundModal');
+  if (!modal) return;
+
+  let note = document.getElementById('fundLimitNote');
+  if (!note) {
+    note = document.createElement('p');
+    note.id = 'fundLimitNote';
+    note.style.cssText = 'font-size:10.5px;color:#94a3b8;text-align:center;margin-top:8px;';
+    const box = modal.querySelector('.modal-box') || modal.firstElementChild;
+    if (box) box.appendChild(note);
+  }
+  const isPro = Boolean(profile?.is_pro);
+  note.textContent = isPro
+    ? '👑 PulsePro Limits: Min ₦100 • Max ₦15,000/deposit • ₦30,000/day • Max Balance ₦50,000'
+    : 'Limits: Min ₦100 • Max ₦5,000/deposit • ₦10,000/day • Max Balance ₦15,000';
+};
+
 
 
 
