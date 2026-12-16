@@ -2146,6 +2146,39 @@ window.confirmPulseSend = async () => {
     showToast(`🎉 Sent ₦${amount.toLocaleString()} to ${data.recipient_name}!`);
   });
 };
+// === PHASE 16B UI POLISH: PLACE BIG SEND BUTTON ABOVE + ADD MONEY ===
+function repositionPulseSendBtn() {
+  const sendBtn = document.getElementById('pulseSendHomeBtn');
+  const addMoneyBtn = Array.from(document.querySelectorAll('#mainApp button')).find(
+    b => b.textContent && b.textContent.includes('+ Add Money')
+  );
+  if (!sendBtn || !addMoneyBtn || sendBtn.dataset.moved === '2') return;
+
+  const rightCol = addMoneyBtn.parentElement;
+  if (!rightCol) return;
+
+  // Stack vertically with Send on top and + Add Money right below
+  rightCol.style.display = 'flex';
+  rightCol.style.flexDirection = 'column';
+  rightCol.style.gap = '8px';
+  rightCol.style.alignItems = 'stretch';
+
+  // Copy exact size & style from + Add Money so both buttons match
+  const cs = window.getComputedStyle(addMoneyBtn);
+  sendBtn.style.marginLeft = '0';
+  sendBtn.style.padding = cs.padding || '12px 18px';
+  sendBtn.style.fontSize = cs.fontSize || '14px';
+  sendBtn.style.fontWeight = cs.fontWeight || '800';
+  sendBtn.style.borderRadius = cs.borderRadius || '14px';
+  sendBtn.style.textAlign = 'center';
+  sendBtn.style.width = '100%';
+  sendBtn.dataset.moved = '2';
+
+  // Insert Send right ABOVE + Add Money
+  rightCol.insertBefore(sendBtn, addMoneyBtn);
+}
+
+setInterval(repositionPulseSendBtn, 500);
 
 
 
