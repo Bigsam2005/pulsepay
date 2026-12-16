@@ -2179,6 +2179,33 @@ function repositionPulseSendBtn() {
 }
 
 setInterval(repositionPulseSendBtn, 500);
+// === PHASE 17: HIGHLIGHT AWOOF / GIFTING TAB & AUTO-SHOW FOR GLO/AIRTEL ===
+function upgradeCategoryTabsUI() {
+  const row = document.getElementById('catTabsRow');
+  if (!row) return;
+
+  row.querySelectorAll('.cat-btn').forEach(btn => {
+    const cat = btn.dataset.cat;
+    if (cat === 'Gifting' && !btn.dataset.labeled) {
+      btn.dataset.labeled = '1';
+      btn.textContent = '🔥 Awoof/Gift';
+    }
+  });
+}
+
+setInterval(upgradeCategoryTabsUI, 600);
+
+const _origSelectNet_P17 = window.selectNetwork;
+window.selectNetwork = (net) => {
+  if (_origSelectNet_P17) _origSelectNet_P17(net);
+  // Auto-open Awoof/Gifting tab for Glo & Airtel where Awoof deals are the main attraction
+  if (net === 'Glo' || net === 'Airtel') {
+    window.selectCategory('Gifting');
+  } else {
+    window.selectCategory('SME');
+  }
+};
+
 
 
 
