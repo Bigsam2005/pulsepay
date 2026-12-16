@@ -2854,19 +2854,6 @@ window.downloadPulseIcons = () => {
   });
 };
 
-// Add a temporary download button at the top of the screen
-setTimeout(() => {
-  if (document.getElementById('tmpIconDlBtn')) return;
-  const btn = document.createElement('button');
-  btn.id = 'tmpIconDlBtn';
-  btn.textContent = '⬇️ Download App PNG Icons (192 & 512)';
-  btn.style.cssText = 'position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:9999;padding:10px 16px;border-radius:12px;background:#10b981;color:#06281e;font-weight:900;font-size:12px;border:none;box-shadow:0 4px 16px rgba(0,0,0,0.6);';
-  btn.onclick = () => {
-    window.downloadPulseIcons();
-    btn.textContent = '✅ Downloaded! Now upload both to GitHub';
-  };
-  document.body.appendChild(btn);
-}, 1000);
 
 
                                      
