@@ -3,6 +3,6 @@
       "target": {
         "namespace": "android_app",
         "package_name": "app.vercel.pulsepay_sigma.twa",
-        "sha256_cert_fingerprints": ["82:53:FC:FD:92:B2:5A:A3:FF:9D:48:AD:98:AD:1B:55:6D:53:B2:9A:6C:FC:48:B9:BD:9B:43:73:08:6C:B8:93"]
+        "sha256_cert_fingerprints": ["B8:FA:EF:E9:C5:7B:A3:CC:56:C8:67:08:6B:B9:43:27:8C:F1:7D:34:2C:09:A7:C4:88:93:DB:3F:53:82:B7:F8"]
       }
     }]
