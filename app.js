@@ -3067,66 +3067,7 @@ setTimeout(() => {
   });
 })();
 
-// 3. Temporary 1-Tap Downloader for Two-Tone Cyan + Emerald PNG Icons (192 & 512)
-window.downloadTwoTonePIcons = () => {
-  [192, 512].forEach((size) => {
-    const c = document.createElement('canvas');
-    c.width = size;
-    c.height = size;
-    const ctx = c.getContext('2d');
 
-    // Deep midnight background (#090d16)
-    ctx.fillStyle = '#090d16';
-    ctx.fillRect(0, 0, size, size);
-
-    // Rounded badge fill with Cyan -> Emerald tint
-    const pad = size * 0.14;
-    const rad = size * 0.22;
-    const bgGrad = ctx.createLinearGradient(pad, pad, size - pad, size - pad);
-    bgGrad.addColorStop(0, '#082f49');
-    bgGrad.addColorStop(1, '#064e3b');
-    ctx.fillStyle = bgGrad;
-    ctx.beginPath();
-    ctx.roundRect(pad, pad, size - pad * 2, size - pad * 2, rad);
-    ctx.fill();
-
-    // Two-tone Cyan -> Emerald glowing border
-    const strokeGrad = ctx.createLinearGradient(pad, pad, size - pad, size - pad);
-    strokeGrad.addColorStop(0, '#22d3ee');
-    strokeGrad.addColorStop(1, '#10b981');
-    ctx.strokeStyle = strokeGrad;
-    ctx.lineWidth = size * 0.032;
-    ctx.stroke();
-
-    // Bold two-tone Cyan -> Emerald 'P'
-    const textGrad = ctx.createLinearGradient(size * 0.35, size * 0.25, size * 0.65, size * 0.75);
-    textGrad.addColorStop(0, '#22d3ee');
-    textGrad.addColorStop(1, '#10b981');
-    ctx.fillStyle = textGrad;
-    ctx.font = `900 ${Math.round(size * 0.45)}px system-ui, -apple-system, sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('P', size / 2, size * 0.52);
-
-    const a = document.createElement('a');
-    a.download = `icon-${size}.png`;
-    a.href = c.toDataURL('image/png');
-    a.click();
-  });
-};
-
-setTimeout(() => {
-  if (document.getElementById('tmpTwoToneBtn')) return;
-  const btn = document.createElement('button');
-  btn.id = 'tmpTwoToneBtn';
-  btn.textContent = '⬇️ Download Two-Tone "P" Icons (192 & 512)';
-  btn.style.cssText = 'position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:999999;padding:10px 16px;border-radius:12px;background:linear-gradient(135deg,#06b6d4,#10b981);color:#042f2e;font-weight:900;font-size:12px;border:none;box-shadow:0 4px 16px rgba(0,0,0,0.6);';
-  btn.onclick = () => {
-    window.downloadTwoTonePIcons();
-    btn.textContent = '✅ Downloaded! Delete old icons on GitHub & upload these two';
-  };
-  document.body.appendChild(btn);
-}, 1000);
 
 
 
