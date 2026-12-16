@@ -2253,6 +2253,25 @@ window.openDataModal = async () => {
   if (_origOpenData_P17C) await _origOpenData_P17C();
   window.selectCategory(selectedCategory);
 };
+// === PHASE 17E: ALL NETWORKS DEFAULT TO 🔥 AWOOF/GIFT TAB ===
+selectedCategory = 'Gifting';
+
+window.selectNetwork = (net) => {
+  selectedNetwork = net;
+  selectedPlanIndex = 0;
+  document.querySelectorAll('.net-btn').forEach(btn => {
+    btn.style.borderColor = btn.dataset.net === net ? '#10b981' : 'rgba(255,255,255,0.12)';
+    btn.style.color = btn.dataset.net === net ? '#34d399' : '#cbd5e1';
+  });
+  window.selectCategory('Gifting');
+};
+
+const _origOpenData_P17E = window.openDataModal;
+window.openDataModal = async () => {
+  selectedCategory = 'Gifting';
+  if (_origOpenData_P17E) await _origOpenData_P17E();
+  window.selectCategory('Gifting');
+};
 
 
 
