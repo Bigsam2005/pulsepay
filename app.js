@@ -2909,6 +2909,69 @@ function injectApkDownloadButton() {
 }
 
 setTimeout(injectApkDownloadButton, 400);
+// === PHASE 24B: MOVE .APK DOWNLOAD BELOW SUBMIT BUTTON + FULL-SCREEN SPLASH COVER ===
+
+// 1. Full-screen splash overlay so refreshing while logged in NEVER flashes the login screen
+(function showInstantSessionSplash() {
+  if (document.getElementById('pulseSessionSplash')) return;
+  const splash = document.createElement('div');
+  splash.id = 'pulseSessionSplash';
+  splash.style.cssText = 'position:fixed;inset:0;background:#090d16;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:9999;transition:opacity 0.25s ease;';
+  splash.innerHTML = `
+    <div style="width:54px;height:54px;border-radius:16px;background:rgba(16,185,129,0.15);border:1.5px solid #10b981;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:900;color:#10b981;margin-bottom:10px;">⚡</div>
+    <p style="font-size:16px;font-weight:800;color:#fff;">PulsePay</p>
+  `;
+  document.body.appendChild(splash);
+
+  const hideSplash = () => {
+    splash.style.opacity = '0';
+    setTimeout(() => splash.remove(), 260);
+  };
+
+  const checkTimer = setInterval(() => {
+    const mainApp = document.getElementById('mainApp');
+    if (mainApp && !mainApp.classList.contains('hidden')) {
+      clearInterval(checkTimer);
+      hideSplash();
+    }
+  }, 80);
+
+  setTimeout(() => {
+    clearInterval(checkTimer);
+    hideSplash();
+  }, 1200);
+})();
+
+// 2. Move '📲 Download Android App (.apk)' cleanly below the bottom green Log In submit button
+function placeApkButtonAtBottom() {
+  const oldWrap = document.getElementById('downloadApkLoginBtn');
+  if (oldWrap) oldWrap.remove();
+
+  const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  if (isStandalone) return;
+
+  // Target the LAST 'Log In' button on the screen (the big green submit button)
+  const allLoginBtns = Array.from(document.querySelectorAll('button')).filter(
+    b => b.textContent && b.textContent.trim() === 'Log In'
+  );
+  const submitBtn = allLoginBtns[allLoginBtns.length - 1];
+  if (!submitBtn) return;
+
+  const wrap = document.createElement('div');
+  wrap.id = 'downloadApkLoginBtn';
+  wrap.style.cssText = 'margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,0.08);text-align:center;width:100%;';
+  wrap.innerHTML = `
+    <a href="/PulsePay.apk" download="PulsePay.apk" style="display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:12px 14px;border-radius:12px;background:rgba(16,185,129,0.14);border:1px solid rgba(16,185,129,0.4);color:#34d399;font-size:13px;font-weight:800;text-decoration:none;">
+      📲 Download Android App (.apk)
+    </a>
+    <p style="font-size:10.5px;color:#64748b;margin-top:6px;">Direct install (1.08 MB) • No Play Store required</p>
+  `;
+
+  submitBtn.after(wrap);
+}
+
+setTimeout(placeApkButtonAtBottom, 450);
+
 
 
 
