@@ -2758,6 +2758,26 @@ window.sendPulseLockScreenAlert = async (title, body) => {
     });
   } catch (_) {}
 };
+// === PHASE 22D: STOP REBUY PRICE FLICKER (₦890 <-> ₦50) ===
+updateSmartRebuyBanner = function () {}; // Disable the 1-second loop from Phase 22
+
+const _origRenderUI_NoFlicker = renderUI;
+renderUI = function () {
+  _origRenderUI_NoFlicker();
+  const lastOrder = getLastUserOrder();
+  const priceEl = document.getElementById('rebuyPriceText');
+  const phoneEl = document.getElementById('rebuyPhoneText');
+  if (!priceEl || !phoneEl) return;
+
+  if (lastOrder) {
+    const phoneMatch = (lastOrder.sub || '').match(/0\d{10}/);
+    phoneEl.textContent = phoneMatch ? phoneMatch[0] : (profile?.phone || '');
+    priceEl.textContent = '₦' + Math.abs(Number(lastOrder.amount || 0)).toLocaleString();
+  } else {
+    phoneEl.textContent = 'No recent order yet';
+    priceEl.textContent = 'Tap to buy';
+  }
+};
 
                                      
 
