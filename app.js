@@ -2614,6 +2614,151 @@ window.enablePulseNotifications = async () => {
     showToast('Enable notifications in Chrome site settings to get promo alerts.');
   }
 };
+// === PHASE 22B + 22C: STEADY SUPPORT BUTTON, SMART REBUY (DATA+AIRTIME) & AUTO-NOTIFICATIONS ===
+
+// 1. Permanently lock Support button cleanly above 'Why Pro?' without shaking
+(function fixSupportFabPosition() {
+  const style = document.createElement('style');
+  style.textContent = `
+    #pulseSupportFab {
+      bottom: 162px !important;
+      right: 16px !important;
+      transition: none !important;
+    }
+  `;
+  document.head.appendChild(style);
+})();
+
+// 2. Clean, Non-Flickering Smart Rebuy (Supports BOTH Data & Airtime!)
+const _origRenderUI_P22Final = renderUI;
+renderUI = function () {
+  _origRenderUI_P22Final();
+
+  const priceEl = document.getElementById('rebuyPriceText');
+  const phoneEl = document.getElementById('rebuyPhoneText');
+  if (!priceEl || !phoneEl) return;
+
+  const card = priceEl.closest('.glass-card') || phoneEl.parentElement?.parentElement;
+  const titleEl = card ? card.querySelector('p') : null;
+  const actionBtn = card ? card.querySelector('button') : null;
+
+  const lastOrder = getLastUserOrder();
+  if (!lastOrder) {
+    if (titleEl) titleEl.textContent = '⚡ Quick Start: Instant Data & Airtime';
+    phoneEl.textContent = 'No recent order yet';
+    priceEl.textContent = 'Tap to buy';
+    if (actionBtn) {
+      actionBtn.textContent = 'Start →';
+      actionBtn.onclick = (e) => { e.preventDefault(); e.stopPropagation(); window.openDataModal(); };
+    }
+    return;
+  }
+
+  const phoneMatch = (lastOrder.sub || '').match(/0\d{10}/);
+  const targetPhone = phoneMatch ? phoneMatch[0] : (profile?.phone || '');
+  const amt = Math.abs(Number(lastOrder.amount || 0));
+
+  if (titleEl) titleEl.textContent = '⚡ 1-Tap Rebuy: ' + lastOrder.title;
+  phoneEl.textContent = targetPhone;
+  priceEl.textContent = '₦' + amt.toLocaleString();
+
+  if (actionBtn) {
+    actionBtn.textContent = 'Buy →';
+    actionBtn.onclick = (e) => { e.preventDefault(); e.stopPropagation(); window.quickRebuy(); };
+  }
+};
+
+// 3. Smart quickRebuy that handles BOTH Airtime & Data orders
+window.quickRebuy = async () => {
+  const lastOrder = getLastUserOrder();
+  if (!lastOrder) return window.openDataModal();
+
+  const phoneMatch = (lastOrder.sub || '').match(/0\d{10}/);
+  const targetPhone = phoneMatch ? phoneMatch[0] : profile?.phone;
+  const amt = Math.abs(Number(lastOrder.amount || 0));
+
+  // Case A: Last order was Airtime (e.g. "MTN ₦50 Airtime")
+  if (lastOrder.title.toLowerCase().includes('airtime')) {
+    const netMatch = ['MTN', 'Airtel', 'Glo', '9mobile'].find(n =>
+      lastOrder.title.toLowerCase().includes(n.toLowerCase())
+    ) || 'MTN';
+
+    if (Number(profile?.balance || 0) < amt) return showToast('Insufficient wallet balance');
+
+    if (typeof window.openAirtimeModal === 'function') window.openAirtimeModal();
+    setTimeout(() => {
+      if (typeof window.pickAirNet === 'function') window.pickAirNet(netMatch);
+      const pInp = document.getElementById('airPhoneInput');
+      const aInp = document.getElementById('airAmountInput');
+      if (pInp) pInp.value = targetPhone;
+      if (aInp) aInp.value = amt;
+    }, 100);
+    return;
+  }
+
+  // Case B: Last order was a Data Bundle
+  if (!livePlans.length) await fetchLivePlans();
+  const matchedPlan = (livePlans || []).find(p =>
+    lastOrder.title.toLowerCase().includes(p.network.toLowerCase()) &&
+    lastOrder.title.toLowerCase().includes(p.name.toLowerCase())
+  );
+
+  if (!matchedPlan) {
+    showToast('Opening Buy Data to confirm your bundle...');
+    return window.openDataModal();
+  }
+
+  const price = Number(profile?.is_pro ? matchedPlan.pro_price : matchedPlan.regular_price);
+  if (Number(profile?.balance || 0) < price) return showToast('Insufficient wallet balance');
+
+  requestPin(`1-Tap Rebuy: ${matchedPlan.network} ${matchedPlan.name} for ${targetPhone} (₦${price})`, async () => {
+    const pin = document.getElementById('pinInput').value;
+    await executeVtuPurchase(matchedPlan.network, matchedPlan.id, matchedPlan.name, targetPhone, price, pin);
+  });
+};
+
+// 4. Automatically prompt for Lock-Screen Notifications once after login (on first tap)
+function setupAutoNotificationPrompt() {
+  if (!('Notification' in window)) return;
+  if (Notification.permission !== 'default') return;
+  if (localStorage.getItem('pulse_notif_prompted') === '1') return;
+
+  const triggerOnce = async () => {
+    if (!currentUser) return;
+    localStorage.setItem('pulse_notif_prompted', '1');
+
+    try {
+      const perm = await Notification.requestPermission();
+      if (perm === 'granted' && 'serviceWorker' in navigator) {
+        const reg = await navigator.serviceWorker.ready;
+        reg.showNotification('⚡ PulsePay Alerts Enabled!', {
+          body: `Welcome ${(profile?.full_name || '').split(' ')[0] || 'back'}! You'll get instant receipts & Awoof data deals right on your lock screen.`,
+          icon: '/icon-192.png',
+          badge: '/icon-192.png'
+        });
+      }
+    } catch (_) {}
+  };
+
+  document.addEventListener('click', triggerOnce, { once: true });
+}
+
+setTimeout(setupAutoNotificationPrompt, 1500);
+
+// 5. Helper to push real lock-screen notifications when orders or PulseSend complete
+window.sendPulseLockScreenAlert = async (title, body) => {
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  if (!('serviceWorker' in navigator)) return;
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    reg.showNotification(title, {
+      body,
+      icon: '/icon-192.png',
+      badge: '/icon-192.png'
+    });
+  } catch (_) {}
+};
+
                                      
 
 
