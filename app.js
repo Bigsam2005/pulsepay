@@ -2813,7 +2813,61 @@ renderUI = function () {
     obs.observe(priceEl, { childList: true, characterData: true, subtree: true });
   }, 300);
 })();
-    
+    // === TEMPORARY HELPER: GENERATE & DOWNLOAD icon-192.png & icon-512.png ===
+window.downloadPulseIcons = () => {
+  [192, 512].forEach((size) => {
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const ctx = c.getContext('2d');
+
+    // Dark background
+    ctx.fillStyle = '#090d16';
+    ctx.fillRect(0, 0, size, size);
+
+    // Emerald green rounded border
+    const pad = size * 0.06;
+    const rad = size * 0.18;
+    ctx.strokeStyle = '#10b981';
+    ctx.lineWidth = size * 0.04;
+    ctx.beginPath();
+    ctx.roundRect(pad, pad, size - pad * 2, size - pad * 2, rad);
+    ctx.stroke();
+
+    // Green lightning bolt
+    ctx.fillStyle = '#10b981';
+    ctx.beginPath();
+    ctx.moveTo(size * 0.55, size * 0.18);
+    ctx.lineTo(size * 0.28, size * 0.55);
+    ctx.lineTo(size * 0.48, size * 0.55);
+    ctx.lineTo(size * 0.44, size * 0.82);
+    ctx.lineTo(size * 0.72, size * 0.45);
+    ctx.lineTo(size * 0.52, size * 0.45);
+    ctx.closePath();
+    ctx.fill();
+
+    // Trigger PNG download
+    const a = document.createElement('a');
+    a.download = `icon-${size}.png`;
+    a.href = c.toDataURL('image/png');
+    a.click();
+  });
+};
+
+// Add a temporary download button at the top of the screen
+setTimeout(() => {
+  if (document.getElementById('tmpIconDlBtn')) return;
+  const btn = document.createElement('button');
+  btn.id = 'tmpIconDlBtn';
+  btn.textContent = '⬇️ Download App PNG Icons (192 & 512)';
+  btn.style.cssText = 'position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:9999;padding:10px 16px;border-radius:12px;background:#10b981;color:#06281e;font-weight:900;font-size:12px;border:none;box-shadow:0 4px 16px rgba(0,0,0,0.6);';
+  btn.onclick = () => {
+    window.downloadPulseIcons();
+    btn.textContent = '✅ Downloaded! Now upload both to GitHub';
+  };
+  document.body.appendChild(btn);
+}, 1000);
+
 
                                      
 
