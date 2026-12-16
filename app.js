@@ -2434,6 +2434,39 @@ window.openFundModal = () => {
     ? '👑 PulsePro Limits: Min ₦100 • Max ₦15,000/deposit • ₦30,000/day • Max Balance ₦50,000'
     : 'Limits: Min ₦100 • Max ₦5,000/deposit • ₦10,000/day • Max Balance ₦15,000';
 };
+// === PHASE 21: STRICT 11-DIGIT PHONE CAP & AUTO-CLOSE KEYBOARD ===
+const PHONE_INPUT_IDS = ['phoneInput', 'airPhoneInput', 'splitPhone1', 'splitPhone2', 'splitPhone3'];
+
+function enforceElevenDigitPhones() {
+  PHONE_INPUT_IDS.forEach((id) => {
+    const inp = document.getElementById(id);
+    if (!inp || inp.dataset.elevenCap === '1') return;
+    inp.dataset.elevenCap = '1';
+    inp.setAttribute('maxlength', '11');
+    inp.setAttribute('inputmode', 'numeric');
+
+    inp.addEventListener('input', () => {
+      let digits = (inp.value || '').replace(/\D/g, '');
+      // Handle pasted +234 / 234 numbers cleanly
+      if (digits.startsWith('234') && digits.length >= 13) {
+        digits = '0' + digits.slice(3);
+      }
+      if (digits.length > 11) {
+        digits = digits.slice(0, 11);
+      }
+      if (inp.value !== digits) {
+        inp.value = digits;
+      }
+      // Once all 11 digits are typed, close the phone keyboard to reveal plans
+      if (digits.length === 11) {
+        setTimeout(() => inp.blur(), 80);
+      }
+    });
+  });
+}
+
+setInterval(enforceElevenDigitPhones, 600);
+
 
 
 
