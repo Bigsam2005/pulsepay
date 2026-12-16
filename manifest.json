@@ -1,17 +1,57 @@
 {
-  "name": "PulsePay — Instant Data & Airtime",
+  "name": "PulsePay — Smart Data & Youth Digital Wallet",
   "short_name": "PulsePay",
+  "description": "Instant cheap data bundles, airtime top-ups, free P2P wallet transfers, and Smart Data Vault for Nigerian students and resellers.",
+  "id": "/",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
-  "background_color": "#090d16",
-  "theme_color": "#090d16",
   "orientation": "portrait",
+  "background_color": "#090d16",
+  "theme_color": "#10b981",
+  "lang": "en-NG",
+  "dir": "ltr",
+  "categories": ["finance", "utilities"],
   "icons": [
     {
-      "src": "/icon.svg",
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icon-512.png",
       "sizes": "512x512",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Buy Data",
+      "short_name": "Data",
+      "description": "Buy instant cheap data bundles",
+      "url": "/?action=data",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Buy Airtime",
+      "short_name": "Airtime",
+      "description": "Top up airtime instantly",
+      "url": "/?action=airtime",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
     }
   ]
 }
