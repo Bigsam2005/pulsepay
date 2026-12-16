@@ -2234,6 +2234,26 @@ renderDynamicPlans = function () {
 
   if (_origRenderDynamic_P17B) _origRenderDynamic_P17B();
 };
+// === PHASE 17C: SMART DEFAULT CATEGORY PER NETWORK ===
+// MTN, Glo & 9mobile -> default to SME | Airtel -> default to 🔥 Awoof/Gift
+const _origSelectNet_P17C = window.selectNetwork;
+window.selectNetwork = (net) => {
+  if (_origSelectNet_P17C) _origSelectNet_P17C(net);
+  if (net === 'Airtel') {
+    window.selectCategory('Gifting');
+  } else {
+    window.selectCategory('SME');
+  }
+};
+
+// Also ensure opening Buy Data defaults cleanly based on selectedNetwork
+const _origOpenData_P17C = window.openDataModal;
+window.openDataModal = async () => {
+  selectedCategory = selectedNetwork === 'Airtel' ? 'Gifting' : 'SME';
+  if (_origOpenData_P17C) await _origOpenData_P17C();
+  window.selectCategory(selectedCategory);
+};
+
 
 
 
