@@ -1962,6 +1962,71 @@ renderUI = function () {
     ? `<button type="button" onclick="openAllTransactionsModal()" style="width:100%;margin-top:4px;padding:10px;border-radius:12px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);color:#34d399;font-size:12px;font-weight:700;">View All Transactions (${transactions.length}+) →</button>`
     : '');
 };
+// === PHASE 16A: ADMIN PROFIT & PULSEPRO REVENUE BREAKDOWN ===
+async function renderAdminProfitBreakdown() {
+  const modalBox = document.querySelector('#adminModal .modal-box');
+  if (!modalBox || document.getElementById('admProfitCard')) return;
+
+  const card = document.createElement('div');
+  card.id = 'admProfitCard';
+  card.style.cssText = 'background:linear-gradient(135deg, rgba(16,185,129,0.14), rgba(59,130,246,0.1));border:1px solid rgba(16,185,129,0.35);border-radius:14px;padding:12px;margin-bottom:12px;';
+  card.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <p style="font-size:11px;font-weight:800;color:#34d399;letter-spacing:0.4px;">💰 FOUNDER PROFIT & FLOAT SPLIT</p>
+      <button type="button" onclick="loadAdminProfitStats()" style="font-size:10px;padding:3px 8px;border-radius:6px;background:rgba(255,255,255,0.08);border:none;color:#cbd5e1;">↻ Refresh</button>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+      <div style="background:#090d16;padding:9px 10px;border-radius:10px;border:1px solid rgba(245,158,11,0.25);">
+        <p style="font-size:9.5px;color:#fbbf24;font-weight:700;">👑 PULSEPRO PURE PROFIT</p>
+        <p id="admProRev" style="font-size:16px;font-weight:900;color:#fff;margin-top:2px;">₦0</p>
+        <p id="admProCount" style="font-size:10px;color:#94a3b8;margin-top:1px;">0 passes sold • 0 active</p>
+      </div>
+      <div style="background:#090d16;padding:9px 10px;border-radius:10px;border:1px solid rgba(96,165,250,0.25);">
+        <p style="font-size:9.5px;color:#60a5fa;font-weight:700;">📶 VTU TURNOVER (DATA/AIR)</p>
+        <p id="admVtuVol" style="font-size:16px;font-weight:900;color:#fff;margin-top:2px;">₦0</p>
+        <p id="admEstMargin" style="font-size:10px;color:#34d399;margin-top:1px;">Est. ~6% margin: ₦0</p>
+      </div>
+    </div>
+    <div style="background:#090d16;padding:8px 10px;border-radius:10px;display:flex;justify-content:space-between;align-items:center;font-size:11px;">
+      <span style="color:#94a3b8;">User Wallets + Vaults (Keep in CK):</span>
+      <span id="admTotalLiability" style="font-weight:800;color:#f87171;">₦0</span>
+    </div>
+  `;
+
+  const summaryGrid = modalBox.children[1];
+  if (summaryGrid) {
+    summaryGrid.after(card);
+  } else {
+    modalBox.prepend(card);
+  }
+
+  await window.loadAdminProfitStats();
+}
+
+window.loadAdminProfitStats = async () => {
+  const { data, error } = await supabase.rpc('admin_get_financial_summary');
+  if (error || !data) return;
+
+  const proRevEl = document.getElementById('admProRev');
+  const proCountEl = document.getElementById('admProCount');
+  const vtuVolEl = document.getElementById('admVtuVol');
+  const estMarginEl = document.getElementById('admEstMargin');
+  const liabEl = document.getElementById('admTotalLiability');
+
+  if (proRevEl) proRevEl.textContent = '₦' + Number(data.pro_revenue || 0).toLocaleString();
+  if (proCountEl) proCountEl.textContent = `${data.pro_pass_count || 0} passes sold • ${data.active_pro_users || 0} active`;
+  
+  const vtuVol = Number(data.vtu_volume || 0);
+  const estMargin = Math.round(vtuVol * 0.06);
+  if (vtuVolEl) vtuVolEl.textContent = '₦' + vtuVol.toLocaleString();
+  if (estMarginEl) estMarginEl.textContent = `Est. ~6% VTU profit: ₦${estMargin.toLocaleString()}`;
+
+  const totalFloatNeeded = Number(data.total_wallets || 0) + Number(data.total_vaults || 0);
+  if (liabEl) liabEl.textContent = '₦' + totalFloatNeeded.toLocaleString();
+};
+
+setInterval(renderAdminProfitBreakdown, 900);
+
 
 
 
