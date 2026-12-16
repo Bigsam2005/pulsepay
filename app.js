@@ -2272,6 +2272,83 @@ window.openDataModal = async () => {
   if (_origOpenData_P17E) await _origOpenData_P17E();
   window.selectCategory('Gifting');
 };
+// === PHASE 18: SMART NIGERIAN NETWORK PREFIX AUTO-DETECTOR & MISMATCH GUARD ===
+const NG_PREFIX_MAP = {
+  MTN: ['0803', '0806', '0703', '0706', '0813', '0816', '0810', '0814', '0903', '0906', '0913', '0916', '07025', '07026', '0704'],
+  Glo: ['0805', '0807', '0705', '0815', '0811', '0905', '0915'],
+  Airtel: ['0802', '0808', '0708', '0812', '0701', '0902', '0901', '0904', '0907', '0912', '0911'],
+  '9mobile': ['0809', '0818', '0817', '0909', '0908']
+};
+
+function detectNigerianNetwork(rawPhone) {
+  let clean = (rawPhone || '').replace(/\D/g, '');
+  if (clean.startsWith('234') && clean.length >= 13) {
+    clean = '0' + clean.slice(3);
+  }
+  if (clean.length < 4) return null;
+
+  for (const [net, prefixes] of Object.entries(NG_PREFIX_MAP)) {
+    if (prefixes.some(p => clean.startsWith(p))) {
+      return net;
+    }
+  }
+  return null;
+}
+
+// 1. Auto-switch network when typing in Buy Data or Buy Airtime phone inputs
+document.addEventListener('input', (e) => {
+  const id = e.target?.id;
+  if (id === 'phoneInput') {
+    const detected = detectNigerianNetwork(e.target.value);
+    if (detected && detected !== selectedNetwork && typeof window.selectNetwork === 'function') {
+      window.selectNetwork(detected);
+      showToast(`📡 Auto-detected ${detected} number`);
+    }
+  } else if (id === 'airPhoneInput') {
+    const detected = detectNigerianNetwork(e.target.value);
+    if (detected && detected !== airtimeNet && typeof window.pickAirNet === 'function') {
+      window.pickAirNet(detected);
+      showToast(`📡 Auto-detected ${detected} number`);
+    }
+  }
+});
+
+// 2. Mismatch Guard before Data Purchase (allows ported numbers only after confirmation)
+const _origConfirmData_P18 = window.confirmDataPurchase;
+window.confirmDataPurchase = async () => {
+  const phone = (document.getElementById('phoneInput')?.value || '').trim();
+  const detected = detectNigerianNetwork(phone);
+
+  if (detected && detected !== selectedNetwork) {
+    const proceed = window.confirm(
+      `⚠️ Network Mismatch Warning!\n\n` +
+      `${phone} is normally a ${detected} number, but you selected ${selectedNetwork}.\n\n` +
+      `Tap OK ONLY if this number was ported to ${selectedNetwork}. Otherwise tap Cancel.`
+    );
+    if (!proceed) return;
+  }
+
+  if (_origConfirmData_P18) await _origConfirmData_P18();
+};
+
+// 3. Mismatch Guard before Airtime Purchase
+const _origConfirmAir_P18 = window.confirmAirtimePurchase;
+window.confirmAirtimePurchase = () => {
+  const phone = (document.getElementById('airPhoneInput')?.value || '').trim();
+  const detected = detectNigerianNetwork(phone);
+
+  if (detected && detected !== airtimeNet) {
+    const proceed = window.confirm(
+      `⚠️ Network Mismatch Warning!\n\n` +
+      `${phone} is normally a ${detected} number, but you selected ${airtimeNet}.\n\n` +
+      `Tap OK ONLY if this number was ported to ${airtimeNet}. Otherwise tap Cancel.`
+    );
+    if (!proceed) return;
+  }
+
+  if (_origConfirmAir_P18) _origConfirmAir_P18();
+};
+
 
 
 
