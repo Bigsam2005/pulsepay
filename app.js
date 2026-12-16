@@ -2348,6 +2348,52 @@ window.confirmAirtimePurchase = () => {
 
   if (_origConfirmAir_P18) _origConfirmAir_P18();
 };
+// === PHASE 19: CLEAN WALLET CARD, UNCOVER 'WHY PRO?' & PHONE CLEAR/MY-LINE TOGGLE ===
+function applyHomeAndInputPolish() {
+  // 1. Hide 'Permanent Account COMING SOON' banner until DVA is actually provisioned
+  const dvaBox = document.getElementById('dvaCardBox');
+  if (dvaBox) {
+    if (profile && profile.dva_account_number) {
+      dvaBox.style.display = 'flex';
+    } else {
+      dvaBox.style.display = 'none';
+    }
+  }
+
+  // 2. Lift floating Support button above PulsePro banner so 'Why Pro?' is uncovered
+  const supBtn = document.getElementById('pulseSupportFab');
+  if (supBtn) {
+    supBtn.style.bottom = '148px';
+  }
+
+  // 3. Add 'Clear / My Line' quick button beside phone inputs in Data & Airtime modals
+  ['phoneInput', 'airPhoneInput'].forEach((inpId) => {
+    const inp = document.getElementById(inpId);
+    if (!inp || inp.dataset.hasClearToggle === '1') return;
+    inp.dataset.hasClearToggle = '1';
+
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex;justify-content:flex-end;gap:6px;margin:-4px 0 8px;';
+    row.innerHTML = `
+      <button type="button" data-action="myline" style="padding:4px 9px;border-radius:7px;background:rgba(16,185,129,0.15);border:1px solid rgba(16,185,129,0.35);color:#34d399;font-size:10px;font-weight:700;">📱 My Number</button>
+      <button type="button" data-action="clear" style="padding:4px 9px;border-radius:7px;background:rgba(244,63,94,0.15);border:1px solid rgba(244,63,94,0.35);color:#fda4af;font-size:10px;font-weight:700;">✕ Clear</button>
+    `;
+
+    row.querySelector('[data-action="myline"]').onclick = () => {
+      inp.value = profile?.phone || '';
+      inp.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    row.querySelector('[data-action="clear"]').onclick = () => {
+      inp.value = '';
+      inp.focus();
+    };
+
+    inp.after(row);
+  });
+}
+
+setInterval(applyHomeAndInputPolish, 600);
+
 
 
 
