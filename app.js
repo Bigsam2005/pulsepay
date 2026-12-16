@@ -2853,6 +2853,63 @@ window.downloadPulseIcons = () => {
     a.click();
   });
 };
+// === PHASE 24: ELIMINATE LOGIN FLASH ON REFRESH + LOGIN SCREEN .APK DOWNLOAD BUTTON ===
+
+// 1. Smooth Splash Cover while Supabase checks active session (prevents 1-sec login screen flash)
+(function preventLoginFlash() {
+  const authScreen = document.getElementById('authScreen') || document.querySelector('#authBox')?.parentElement;
+  const mainApp = document.getElementById('mainApp');
+  if (!authScreen || !mainApp) return;
+
+  // Hide authScreen briefly while checking saved session
+  authScreen.style.opacity = '0';
+  authScreen.style.transition = 'opacity 0.2s ease';
+
+  const revealTimer = setInterval(() => {
+    const isLoggedIn = !mainApp.classList.contains('hidden');
+    if (isLoggedIn) {
+      authScreen.style.opacity = '1';
+      clearInterval(revealTimer);
+    }
+  }, 100);
+
+  // If user is genuinely logged out after 900ms, fade in the Login screen cleanly
+  setTimeout(() => {
+    clearInterval(revealTimer);
+    authScreen.style.opacity = '1';
+  }, 900);
+})();
+
+// 2. Add '📲 Download Android App (.apk)' button right below the Log In button
+function injectApkDownloadButton() {
+  const loginBtn = Array.from(document.querySelectorAll('button')).find(
+    b => b.textContent && b.textContent.trim() === 'Log In' && b.type !== 'button'
+  ) || document.getElementById('authSubmitBtn');
+
+  if (!loginBtn || document.getElementById('downloadApkLoginBtn')) return;
+
+  // Hide download button if user is ALREADY running the installed full-screen app
+  const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  if (isStandalone) return;
+
+  const wrap = document.createElement('div');
+  wrap.id = 'downloadApkLoginBtn';
+  wrap.style.cssText = 'margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,0.08);text-align:center;';
+  wrap.innerHTML = `
+    <a href="/PulsePay.apk" download="PulsePay.apk" style="display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:11px 14px;border-radius:12px;background:rgba(16,185,129,0.14);border:1px solid rgba(16,185,129,0.4);color:#34d399;font-size:12.5px;font-weight:800;text-decoration:none;">
+      📲 Download Android App (.apk)
+    </a>
+    <p style="font-size:10px;color:#64748b;margin-top:5px;">Direct install (1.8 MB) • No Play Store required</p>
+  `;
+
+  const formCard = loginBtn.closest('form') || loginBtn.parentElement;
+  if (formCard) {
+    formCard.appendChild(wrap);
+  }
+}
+
+setTimeout(injectApkDownloadButton, 400);
+
 
 
 
