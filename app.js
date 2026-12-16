@@ -2778,6 +2778,42 @@ renderUI = function () {
     priceEl.textContent = 'Tap to buy';
   }
 };
+// === PHASE 22E: ZERO-FLICKER LOCK ON REBUY PRICE (MUTATION OBSERVER) ===
+(function lockRebuyPriceZeroFlicker() {
+  let applying = false;
+
+  function syncRebuyOnce() {
+    if (applying) return;
+    const priceEl = document.getElementById('rebuyPriceText');
+    const phoneEl = document.getElementById('rebuyPhoneText');
+    if (!priceEl || !phoneEl) return;
+
+    const lastOrder = typeof getLastUserOrder === 'function' ? getLastUserOrder() : null;
+    const targetPrice = lastOrder
+      ? '₦' + Math.abs(Number(lastOrder.amount || 0)).toLocaleString()
+      : 'Tap to buy';
+    const phoneMatch = lastOrder ? (lastOrder.sub || '').match(/0\d{10}/) : null;
+    const targetPhone = lastOrder
+      ? (phoneMatch ? phoneMatch[0] : (profile?.phone || ''))
+      : 'No recent order yet';
+
+    applying = true;
+    if (priceEl.textContent !== targetPrice) priceEl.textContent = targetPrice;
+    if (phoneEl.textContent !== targetPhone) phoneEl.textContent = targetPhone;
+    applying = false;
+  }
+
+  const attachObserver = setInterval(() => {
+    const priceEl = document.getElementById('rebuyPriceText');
+    if (!priceEl) return;
+    clearInterval(attachObserver);
+    syncRebuyOnce();
+
+    const obs = new MutationObserver(() => syncRebuyOnce());
+    obs.observe(priceEl, { childList: true, characterData: true, subtree: true });
+  }, 300);
+})();
+    
 
                                      
 
