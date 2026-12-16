@@ -2998,6 +2998,34 @@ setTimeout(placeApkButtonAtBottom, 450);
     splash.remove();
   });
 })();
+// === PHASE 24D: DISMISS INSTANT BOOT SPLASH AFTER SESSION CHECK ===
+(function dismissInstantBootSplash() {
+  const boot = document.getElementById('instantBootSplash');
+  if (!boot) return;
+  const oldSplash = document.getElementById('pulseSessionSplash');
+  if (oldSplash) oldSplash.remove();
+
+  const closeBoot = () => {
+    boot.style.opacity = '0';
+    setTimeout(() => boot.remove(), 220);
+  };
+
+  supabase.auth.getSession().then(({ data }) => {
+    if (data?.session) {
+      const waitHome = setInterval(() => {
+        const mainApp = document.getElementById('mainApp');
+        if (mainApp && !mainApp.classList.contains('hidden')) {
+          clearInterval(waitHome);
+          closeBoot();
+        }
+      }, 50);
+      setTimeout(() => { clearInterval(waitHome); closeBoot(); }, 3500);
+    } else {
+      closeBoot();
+    }
+  }).catch(closeBoot);
+})();
+
 
 
 
