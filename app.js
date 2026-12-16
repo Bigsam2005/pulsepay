@@ -2026,6 +2026,126 @@ window.loadAdminProfitStats = async () => {
 };
 
 setInterval(renderAdminProfitBreakdown, 900);
+// === PHASE 16B: PULSESEND (FREE P2P WALLET TRANSFER) ===
+let verifiedPulseRecipient = null;
+
+function injectPulseSendButton() {
+  const refEl = document.getElementById('refCodeDisplay');
+  if (!refEl || document.getElementById('pulseSendHomeBtn')) return;
+
+  const container = refEl.parentElement;
+  if (!container) return;
+
+  const sendBtn = document.createElement('button');
+  sendBtn.id = 'pulseSendHomeBtn';
+  sendBtn.type = 'button';
+  sendBtn.textContent = '💸 Send';
+  sendBtn.style.cssText = 'margin-left:8px;padding:3px 9px;border-radius:8px;background:rgba(16,185,129,0.2);border:1px solid #10b981;color:#34d399;font-size:11px;font-weight:800;cursor:pointer;';
+  sendBtn.onclick = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    window.openPulseSendModal();
+  };
+  container.appendChild(sendBtn);
+}
+
+setInterval(injectPulseSendButton, 1000);
+
+window.openPulseSendModal = () => {
+  verifiedPulseRecipient = null;
+  let m = document.getElementById('pulseSendModal');
+  if (!m) {
+    m = document.createElement('div');
+    m.id = 'pulseSendModal';
+    m.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.88);display:flex;align-items:flex-end;justify-content:center;z-index:82;';
+    m.innerHTML = `
+      <div class="modal-box">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <h3 style="font-size:16px;font-weight:800;">💸 PulseSend (Free ₦0 Transfer)</h3>
+          <button onclick="document.getElementById('pulseSendModal').classList.add('hidden')" style="width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,0.1);border:none;color:#fff;">✕</button>
+        </div>
+        <p style="font-size:11px;color:#94a3b8;margin-bottom:10px;">Send wallet balance instantly to any friend using their PulsePay Referral Code (zero fees!):</p>
+
+        <div style="display:flex;gap:6px;margin-bottom:8px;">
+          <input id="psendCodeInput" placeholder="Friend's Code (e.g. PULSE-123)" style="flex:1;margin:0;text-transform:uppercase;font-family:monospace;" />
+          <button type="button" onclick="verifyPulseSendRecipient()" style="padding:0 14px;border-radius:12px;background:rgba(16,185,129,0.2);border:1px solid #10b981;color:#34d399;font-weight:800;font-size:12px;">Verify</button>
+        </div>
+
+        <div id="psendVerifiedBox" class="hidden" style="background:#090d16;border:1px solid rgba(16,185,129,0.35);border-radius:10px;padding:9px 12px;margin-bottom:10px;font-size:12px;color:#34d399;font-weight:700;"></div>
+
+        <input id="psendAmountInput" type="number" inputmode="numeric" placeholder="Amount to Send (Min ₦50)" />
+        <div style="display:flex;gap:6px;margin-bottom:12px;">
+          ${[100, 200, 500, 1000].map(a =>
+            `<button type="button" onclick="document.getElementById('psendAmountInput').value=${a}" style="flex:1;padding:6px;border-radius:8px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);color:#cbd5e1;font-size:11px;">₦${a}</button>`
+          ).join('')}
+        </div>
+
+        <button type="button" onclick="confirmPulseSend()" class="pro-gradient" style="width:100%;padding:14px;font-weight:800;">Send Money Instantly (₦0 Fee)</button>
+      </div>
+    `;
+    document.body.appendChild(m);
+  }
+  document.getElementById('psendCodeInput').value = '';
+  document.getElementById('psendAmountInput').value = '';
+  document.getElementById('psendVerifiedBox').classList.add('hidden');
+  m.classList.remove('hidden');
+};
+
+window.verifyPulseSendRecipient = async () => {
+  const code = (document.getElementById('psendCodeInput').value || '').trim().toUpperCase();
+  if (code.length < 4) return showToast('Enter a valid PULSE-XXX code');
+
+  const box = document.getElementById('psendVerifiedBox');
+  box.classList.remove('hidden');
+  box.style.color = '#94a3b8';
+  box.textContent = 'Checking code...';
+
+  const { data, error } = await supabase.rpc('lookup_pulse_recipient', { p_ref_code: code });
+  if (error || !data?.found) {
+    verifiedPulseRecipient = null;
+    box.style.color = '#f87171';
+    box.textContent = data?.self ? '❌ You cannot send money to yourself' : '❌ No PulsePay user found with code ' + code;
+    return;
+  }
+
+  verifiedPulseRecipient = data;
+  box.style.color = '#34d399';
+  box.textContent = `✅ Recipient: ${data.full_name} (${data.referral_code})`;
+};
+
+window.confirmPulseSend = async () => {
+  const code = (document.getElementById('psendCodeInput').value || '').trim().toUpperCase();
+  const amount = Number(document.getElementById('psendAmountInput').value);
+
+  if (!code || code.length < 4) return showToast('Enter recipient referral code');
+  if (!amount || amount < 50) return showToast('Minimum transfer is ₦50');
+  if (Number(profile?.balance || 0) < amount) return showToast('Insufficient wallet balance');
+
+  if (!verifiedPulseRecipient || verifiedPulseRecipient.referral_code !== code) {
+    await window.verifyPulseSendRecipient();
+    if (!verifiedPulseRecipient) return;
+  }
+
+  document.getElementById('pulseSendModal').classList.add('hidden');
+  requestPin(`Send ₦${amount.toLocaleString()} to ${verifiedPulseRecipient.full_name} (${code})`, async () => {
+    const pin = document.getElementById('pinInput').value;
+    showToast('⏳ Sending ₦' + amount.toLocaleString() + '...');
+
+    const { data, error } = await supabase.rpc('transfer_pulse_wallet', {
+      p_recipient_code: code,
+      p_amount: amount,
+      p_pin: pin
+    });
+
+    if (error || !data?.success) {
+      return showToast('❌ ' + (error?.message || 'Transfer failed'));
+    }
+
+    profile.balance = data.new_balance;
+    await loadUserData(currentUser);
+    showToast(`🎉 Sent ₦${amount.toLocaleString()} to ${data.recipient_name}!`);
+  });
+};
 
 
 
