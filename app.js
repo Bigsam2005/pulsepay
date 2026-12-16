@@ -3127,62 +3127,6 @@ setTimeout(() => {
   };
   document.body.appendChild(btn);
 }, 1000);
-// === TEMPORARY HELPER: DOWNLOAD BOTH 192 & 512 ICONS RELIABLY ON ANDROID ===
-window.downloadSinglePulseIcon = (size) => {
-  const c = document.createElement('canvas');
-  c.width = size;
-  c.height = size;
-  const ctx = c.getContext('2d');
-
-  ctx.fillStyle = '#090d16';
-  ctx.fillRect(0, 0, size, size);
-
-  const pad = size * 0.14;
-  const rad = size * 0.22;
-  const bgGrad = ctx.createLinearGradient(pad, pad, size - pad, size - pad);
-  bgGrad.addColorStop(0, '#082f49');
-  bgGrad.addColorStop(1, '#064e3b');
-  ctx.fillStyle = bgGrad;
-  ctx.beginPath();
-  ctx.roundRect(pad, pad, size - pad * 2, size - pad * 2, rad);
-  ctx.fill();
-
-  const strokeGrad = ctx.createLinearGradient(pad, pad, size - pad, size - pad);
-  strokeGrad.addColorStop(0, '#22d3ee');
-  strokeGrad.addColorStop(1, '#10b981');
-  ctx.strokeStyle = strokeGrad;
-  ctx.lineWidth = size * 0.032;
-  ctx.stroke();
-
-  const textGrad = ctx.createLinearGradient(size * 0.35, size * 0.25, size * 0.65, size * 0.75);
-  textGrad.addColorStop(0, '#22d3ee');
-  textGrad.addColorStop(1, '#10b981');
-  ctx.fillStyle = textGrad;
-  ctx.font = `900 ${Math.round(size * 0.45)}px system-ui, -apple-system, sans-serif`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('P', size / 2, size * 0.52);
-
-  const a = document.createElement('a');
-  a.download = `icon-${size}.png`;
-  a.href = c.toDataURL('image/png');
-  a.click();
-};
-
-setTimeout(() => {
-  const oldBtn = document.getElementById('tmpTwoToneBtn');
-  if (oldBtn) oldBtn.remove();
-  if (document.getElementById('tmpIconPairBar')) return;
-
-  const bar = document.createElement('div');
-  bar.id = 'tmpIconPairBar';
-  bar.style.cssText = 'position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:999999;display:flex;gap:8px;background:#090d16;padding:8px;border-radius:14px;border:1px solid #06b6d4;box-shadow:0 6px 20px rgba(0,0,0,0.7);';
-  bar.innerHTML = `
-    <button type="button" onclick="downloadSinglePulseIcon(192);this.textContent='✅ 192 Saved'" style="padding:8px 12px;border-radius:10px;background:linear-gradient(135deg,#06b6d4,#10b981);color:#042f2e;font-weight:900;font-size:11.5px;border:none;">⬇️ 1. Get 192px</button>
-    <button type="button" onclick="downloadSinglePulseIcon(512);this.textContent='✅ 512 Saved'" style="padding:8px 12px;border-radius:10px;background:linear-gradient(135deg,#06b6d4,#10b981);color:#042f2e;font-weight:900;font-size:11.5px;border:none;">⬇️ 2. Get 512px</button>
-  `;
-  document.body.appendChild(bar);
-}, 1000);
 
 
 
