@@ -3637,7 +3637,7 @@ window.triggerTxPush = async (title, message, targetUserId = null) => {
   }, 500);
 })();
 // =========================================================
-// PHASE 30B: INSTANT POST-TRANSACTION RECEIPT POP-UP
+// PHASE 30B: INSTANT POST-TRANSACTION RECEIPT POP-UP (DIRECT)
 // =========================================================
 (function initPhase30ReceiptModal() {
   window.showPulseInstantReceipt = function (info) {
@@ -3645,15 +3645,14 @@ window.triggerTxPush = async (title, message, targetUserId = null) => {
     if (old) old.remove();
 
     const title = info.title || 'PulsePay Transaction';
-    const amount = info.amount || '₦0.00';
+    const amount = info.amount || 'Confirmed';
     const recipient = info.recipient || '';
-    const ref = info.reference || '';
     const nowStr = new Date().toLocaleString('en-NG', {
       day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
     });
 
-    const shareText = 'PULSEPAY RECEIPT\nStatus: Successful\nService: ' + title + '\nAmount: ' + amount +
-      (recipient ? '\nRecipient: ' + recipient : '') + (ref ? '\nRef: ' + ref : '') + '\nDate: ' + nowStr;
+    const shareText = 'PULSEPAY RECEIPT\nStatus: Successful\nDetails: ' + title + '\nAmount: ' + amount +
+      (recipient ? '\nRecipient: ' + recipient : '') + '\nDate: ' + nowStr;
 
     const modal = document.createElement('div');
     modal.id = 'p30ReceiptModal';
@@ -3662,11 +3661,10 @@ window.triggerTxPush = async (title, message, targetUserId = null) => {
       '<div style="width:100%;max-width:350px;background:#0f172a;border:1px solid rgba(16,185,129,0.4);border-radius:22px;padding:22px 18px;color:#f8fafc;text-align:center;">' +
         '<div style="width:52px;height:52px;margin:0 auto 10px;border-radius:50%;background:rgba(16,185,129,0.16);border:2px solid #10b981;display:flex;align-items:center;justify-content:center;font-size:24px;color:#34d399;">✓</div>' +
         '<p style="margin:0;font-size:11px;font-weight:800;color:#34d399;letter-spacing:1px;">TRANSACTION SUCCESSFUL</p>' +
-        '<h2 style="margin:6px 0 14px;font-size:28px;font-weight:900;">' + amount + '</h2>' +
+        '<h2 style="margin:6px 0 14px;font-size:24px;font-weight:900;">' + amount + '</h2>' +
         '<div style="background:#090d16;border-radius:14px;padding:12px;text-align:left;font-size:12px;margin-bottom:16px;">' +
-          '<div style="display:flex;justify-content:space-between;padding:5px 0;"><span style="color:#94a3b8;">Service</span><span style="font-weight:700;">' + title + '</span></div>' +
+          '<div style="display:flex;justify-content:space-between;gap:10px;padding:5px 0;"><span style="color:#94a3b8;">Details</span><span style="font-weight:700;text-align:right;">' + title + '</span></div>' +
           (recipient ? '<div style="display:flex;justify-content:space-between;padding:5px 0;"><span style="color:#94a3b8;">Recipient</span><span style="font-weight:700;color:#22d3ee;">' + recipient + '</span></div>' : '') +
-          (ref ? '<div style="display:flex;justify-content:space-between;padding:5px 0;"><span style="color:#94a3b8;">Reference</span><span style="font-size:11px;">' + ref + '</span></div>' : '') +
           '<div style="display:flex;justify-content:space-between;padding:5px 0;"><span style="color:#94a3b8;">Date</span><span>' + nowStr + '</span></div>' +
         '</div>' +
         '<div style="display:flex;gap:8px;">' +
@@ -3683,21 +3681,27 @@ window.triggerTxPush = async (title, message, targetUserId = null) => {
     };
   };
 
-  const seen = new Set();
-  setInterval(function () {
-    if (!window.currentUser || !window.supabase || window._p30RecSub) return;
-    window._p30RecSub = window.supabase.channel('p30-rec-' + window.currentUser.id)
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'transactions', filter: 'user_id=eq.' + window.currentUser.id }, function (p) {
-        const tx = p.new;
-        if (!tx || (tx.id && seen.has(tx.id))) return;
-        if (tx.id) seen.add(tx.id);
+  if (typeof window.showToast === 'function' && !window.showToast._p30ReceiptHook) {
+    const baseToast = window.showToast;
+    window.showToast = function (msg) {
+      const text = String(msg || '');
+      const isTxSuccess = /(delivered|sent|transfer.*success|funded|credited|bill.*paid|recharge.*pin|card.*ready|purchased|payment.*confirmed)/i.test(text)
+        && !/(push|device|test|sync|copied|logged|welcome|sign|password|pin\s+updated)/i.test(text);
+
+      if (isTxSuccess) {
+        const amtMatch = text.match(/₦[\d,]+(\.\d{1,2})?/);
+        const phoneMatch = text.match(/\b0(70|80|81|90|91)\d{8}\b/);
         window.showPulseInstantReceipt({
-          title: tx.description || tx.plan_name || tx.type || 'PulsePay Transaction',
-          amount: '₦' + Number(tx.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 }),
-          recipient: tx.phone || tx.recipient || '',
-          reference: tx.reference || (tx.id ? String(tx.id).slice(0, 12).toUpperCase() : '')
+          title: text.replace(/^[✅🎉⚡💸💰🧾💳\s]+/, ''),
+          amount: amtMatch ? amtMatch[0] : 'Completed',
+          recipient: phoneMatch ? phoneMatch[0] : ''
         });
-      }).subscribe();
-  }, 1500);
+      }
+      const rest = Array.prototype.slice.call(arguments, 1);
+      return baseToast.apply(this, [msg].concat(rest));
+    };
+    window.showToast._p30ReceiptHook = true;
+  }
 })();
 
+  
