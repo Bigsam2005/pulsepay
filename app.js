@@ -3598,226 +3598,41 @@ window.triggerTxPush = async (title, message, targetUserId = null) => {
   });
 })();
 // =========================================================
-// PHASE 30: OFFLINE DASHBOARD + CLEAN ERRORS + AUTO RECEIPT
+// PHASE 30A: CLEAN USER ERRORS & OFFLINE DASHBOARD GUARD
 // =========================================================
-(function initPhase30FintechPolish() {
-  const SNAP_KEY = 'pulsepay_dash_snap_v2';
-
-  function getContainers() {
-    const loginBtn = Array.from(document.querySelectorAll('button')).find(
-      function (b) { return /^log in$/i.test((b.textContent || '').trim()); }
-    );
-    const authBox =
-      document.getElementById('authSection') ||
-      document.getElementById('authScreen') ||
-      (loginBtn ? loginBtn.closest('.auth-card, .card, section, div[id]') : null);
-
-    const activityHeader = Array.from(document.querySelectorAll('h1,h2,h3,p,div')).find(
-      function (el) { return /recent activity/i.test((el.textContent || '').trim()) && el.children.length === 0; }
-    );
-    let dashBox =
-      document.getElementById('dashboardSection') ||
-      document.getElementById('mainApp') ||
-      document.getElementById('appSection');
-
-    if (!dashBox && activityHeader) {
-      let cur = activityHeader.parentElement;
-      while (cur && cur !== document.body) {
-        if (cur.parentElement === document.body || cur.id) {
-          dashBox = cur;
-          break;
-        }
-        cur = cur.parentElement;
-      }
-    }
-    return { authBox: authBox, dashBox: dashBox };
-  }
-
-  function findBalanceHeading() {
-    return Array.from(document.querySelectorAll('h1,h2,h3,div,span')).find(
-      function (el) { return el.children.length === 0 && /^₦[\d,]+(\.\d{2})?$/.test((el.textContent || '').trim()); }
-    );
-  }
-
-  setInterval(function () {
-    if (!navigator.onLine) return;
-    const containers = getContainers();
-    const dashBox = containers.dashBox;
-    const isDashVisible = dashBox && !dashBox.classList.contains('hidden') && dashBox.offsetParent !== null;
-    if (!isDashVisible) return;
-
-    const balEl = findBalanceHeading();
-    localStorage.setItem(
-      SNAP_KEY,
-      JSON.stringify({
-        balance: balEl ? balEl.textContent.trim() : null,
-        savedAt: Date.now()
-      })
-    );
-  }, 2000);
-
-  function enforceOfflineDashboard() {
-    if (navigator.onLine) return;
-    const raw = localStorage.getItem(SNAP_KEY);
-    if (!raw) return;
-
-    try {
-      const snap = JSON.parse(raw);
-      const containers = getContainers();
-      if (containers.authBox) {
-        containers.authBox.classList.add('hidden');
-        containers.authBox.style.display = 'none';
-      }
-      if (containers.dashBox) {
-        containers.dashBox.classList.remove('hidden');
-        containers.dashBox.style.display = '';
-      }
-
-      const balEl = findBalanceHeading();
-      if (balEl && snap.balance && balEl.textContent.trim() === '₦0.00') {
-        balEl.textContent = snap.balance;
-      }
-
-      if (containers.dashBox && !document.getElementById('p30OfflineBar')) {
-        const bar = document.createElement('div');
-        bar.id = 'p30OfflineBar';
-        bar.style.cssText =
-          'background:rgba(245,158,11,0.16);border:1px solid rgba(245,158,11,0.45);color:#fbbf24;font-size:11px;font-weight:700;text-align:center;padding:8px 12px;border-radius:12px;margin:10px 14px;';
-        bar.textContent = '📡 Offline Mode — Showing last synced balance';
-        containers.dashBox.prepend(bar);
-      }
-    } catch (e) {}
-  }
-
-  setTimeout(enforceOfflineDashboard, 300);
-  setTimeout(enforceOfflineDashboard, 1000);
-  setTimeout(enforceOfflineDashboard, 2000);
-
-  window.addEventListener('online', function () {
-    const bar = document.getElementById('p30OfflineBar');
-    if (bar) bar.remove();
-    const containers = getContainers();
-    if (containers.authBox) containers.authBox.style.display = '';
-  });
-
+(function initPhase30PartA() {
   function sanitizeUserMessage(rawMsg) {
     const text = String(rawMsg || '');
-    if (!navigator.onLine || /failed to send a request to the edge function|failed to fetch|networkerror|load failed/i.test(text)) {
+    if (!navigator.onLine || /edge function|failed to fetch|networkerror|load failed/i.test(text)) {
       return '📡 No internet connection. Turn on mobile data to complete this transaction.';
     }
-    if (/clubk|clubkonnect|insufficient.*(api|vendor|merchant|pool|reseller)|low.*api.*balance/i.test(text)) {
-      return '⚠️ Service temporarily unavailable due to high demand. Your wallet was not charged—please try again shortly.';
+    if (/clubk|clubkonnect|insufficient.*(api|vendor|merchant|pool|reseller)|low.*api/i.test(text)) {
+      return '⚠️ Service temporarily unavailable due to high demand. Your wallet was not charged.';
     }
-    if (/edge function|non-2xx|internal server error/i.test(text)) {
-      return '⚠️ Unable to process right now. Please check your connection and try again.';
+    if (/non-2xx|internal server error/i.test(text)) {
+      return '⚠️ Unable to process right now. Please try again shortly.';
     }
     return text;
   }
 
-  if (typeof window.showToast === 'function' && !window.showToast._p30Sanitized) {
+  if (typeof window.showToast === 'function' && !window.showToast._p30Clean) {
     const prevToast = window.showToast;
     window.showToast = function (msg) {
       const rest = Array.prototype.slice.call(arguments, 1);
       return prevToast.apply(this, [sanitizeUserMessage(msg)].concat(rest));
     };
-    window.showToast._p30Sanitized = true;
+    window.showToast._p30Clean = true;
   }
 
-  window.showPulseInstantReceipt = function (info) {
-    const existing = document.getElementById('p30ReceiptModal');
-    if (existing) existing.remove();
-
-    const title = info.title || 'PulsePay Transaction';
-    const amount = info.amount || '₦0.00';
-    const recipient = info.recipient || '';
-    const reference = info.reference || '';
-    const status = info.status || 'Successful';
-
-    const nowStr = new Date().toLocaleString('en-NG', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
-    });
-
-    const receiptText =
-      'PULSEPAY TRANSACTION RECEIPT\n' +
-      'Status: ' + status + '\n' +
-      'Service: ' + title + '\n' +
-      'Amount: ' + amount + '\n' +
-      (recipient ? 'Recipient: ' + recipient + '\n' : '') +
-      (reference ? 'Reference: ' + reference + '\n' : '') +
-      'Date: ' + nowStr;
-
-    const modal = document.createElement('div');
-    modal.id = 'p30ReceiptModal';
-    modal.style.cssText =
-      'position:fixed;inset:0;background:rgba(4,8,16,0.86);backdrop-filter:blur(6px);z-index:99999;display:flex;align-items:center;justify-content:center;padding:18px;';
-
-    modal.innerHTML =
-      '<div style="width:100%;max-width:360px;background:#0f172a;border:1px solid rgba(16,185,129,0.38);border-radius:22px;padding:22px 18px;color:#f8fafc;box-shadow:0 24px 60px rgba(0,0,0,0.65);text-align:center;">' +
-        '<div style="width:54px;height:54px;margin:0 auto 10px;border-radius:50%;background:rgba(16,185,129,0.16);border:2px solid #10b981;display:flex;align-items:center;justify-content:center;font-size:26px;color:#34d399;">✓</div>' +
-        '<p style="margin:0;font-size:11px;font-weight:800;letter-spacing:1px;color:#34d399;text-transform:uppercase;">Transaction ' + status + '</p>' +
-        '<h2 style="margin:6px 0 14px;font-size:28px;font-weight:900;color:#ffffff;">' + amount + '</h2>' +
-        '<div style="background:#090d16;border:1px solid rgba(255,255,255,0.08);border-radius:14px;padding:12px;text-align:left;font-size:12px;margin-bottom:16px;">' +
-          '<div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid rgba(255,255,255,0.06);">' +
-            '<span style="color:#94a3b8;">Service</span>' +
-            '<span style="font-weight:700;color:#f1f5f9;text-align:right;max-width:62%;">' + title + '</span>' +
-          '</div>' +
-          (recipient
-            ? '<div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid rgba(255,255,255,0.06);">' +
-                '<span style="color:#94a3b8;">Recipient</span>' +
-                '<span style="font-weight:700;color:#22d3ee;">' + recipient + '</span>' +
-              '</div>'
-            : '') +
-          (reference
-            ? '<div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid rgba(255,255,255,0.06);">' +
-                '<span style="color:#94a3b8;">Reference</span>' +
-                '<span style="font-weight:600;color:#cbd5e1;font-size:11px;">' + reference + '</span>' +
-              '</div>'
-            : '') +
-          '<div style="display:flex;justify-content:space-between;padding:5px 0;">' +
-            '<span style="color:#94a3b8;">Date & Time</span>' +
-            '<span style="font-weight:600;color:#cbd5e1;">' + nowStr + '</span>' +
-          '</div>' +
-        '</div>' +
-        '<div style="display:flex;gap:8px;">' +
-          '<button type="button" id="p30ShareReceiptBtn" style="flex:1;padding:11px;border-radius:12px;background:rgba(6,182,212,0.16);border:1px solid rgba(6,182,212,0.45);color:#22d3ee;font-size:12px;font-weight:800;cursor:pointer;">📤 Share</button>' +
-          '<button type="button" id="p30CloseReceiptBtn" style="flex:1.3;padding:11px;border-radius:12px;background:linear-gradient(135deg,#06b6d4,#10b981);border:none;color:#041017;font-size:13px;font-weight:900;cursor:pointer;">Done</button>' +
-        '</div>' +
-      '</div>';
-
-    document.body.appendChild(modal);
-    document.getElementById('p30CloseReceiptBtn').onclick = function () { modal.remove(); };
-    document.getElementById('p30ShareReceiptBtn').onclick = async function () {
-      try {
-        if (navigator.share) {
-          await navigator.share({ title: 'PulsePay Receipt', text: receiptText });
-        } else {
-          await navigator.clipboard.writeText(receiptText);
-          showToast('📋 Receipt copied to clipboard!');
-        }
-      } catch (e) {}
-    };
-  };
-
-  const seenReceiptIds = new Set();
+  // Keep user on Dashboard when offline instead of kicking to Log In
   setInterval(function () {
-    if (!window.currentUser || !window.supabase || window._p30ReceiptSub) return;
-    window._p30ReceiptSub = window.supabase
-      .channel('p30-auto-receipt-' + window.currentUser.id)
-      .on(
-        'postgres_changes',
-        {
-          event: 'INSERT',
-          schema: 'public',
-          table: 'transactions',
-          filter: 'user_id=eq.' + window.currentUser.id
-        },
-        function (payload) {
-          const tx = payload.new;
-          if (!tx || (tx.id && seenReceiptIds.has(tx.id))) return;
-          if (tx.id) seenReceiptIds.add(tx.id);
-
-      
+    const dash = document.getElementById('dashboardSection') || document.getElementById('appSection');
+    const auth = document.getElementById('authSection') || document.getElementById('loginSection');
+    if (navigator.onLine && dash && !dash.classList.contains('hidden')) {
+      localStorage.setItem('pulsepay_was_logged_in', '1');
+    } else if (!navigator.onLine && localStorage.getItem('pulsepay_was_logged_in') === '1') {
+      if (auth) auth.classList.add('hidden');
+      if (dash) dash.classList.remove('hidden');
+    }
+  }, 500);
+})();
