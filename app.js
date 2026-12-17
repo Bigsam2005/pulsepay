@@ -3636,3 +3636,126 @@ window.triggerTxPush = async (title, message, targetUserId = null) => {
     }
   }, 500);
 })();
+// =========================================================
+// PHASE 30E: LIVE PROFILE BALANCE SYNC + CLEAN TX RECEIPT
+// =========================================================
+(function initPhase30CleanLiveSync() {
+  window.showPulseInstantReceipt = function (info) {
+    const old = document.getElementById('p30ReceiptModal');
+    if (old) old.remove();
+
+    const title = info.title || 'PulsePay Transaction';
+    const amount = info.amount || 'Confirmed';
+    const recipient = info.recipient || '';
+    const nowStr = new Date().toLocaleString('en-NG', {
+      day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
+    });
+
+    const shareText = 'PULSEPAY RECEIPT\nStatus: Successful\nDetails: ' + title + '\nAmount: ' + amount +
+      (recipient ? '\nRecipient: ' + recipient : '') + '\nDate: ' + nowStr;
+
+    const modal = document.createElement('div');
+    modal.id = 'p30ReceiptModal';
+    modal.style.cssText = 'position:fixed;inset:0;background:rgba(4,8,16,0.88);backdrop-filter:blur(6px);z-index:99999;display:flex;align-items:center;justify-content:center;padding:18px;';
+    modal.innerHTML =
+      '<div style="width:100%;max-width:350px;background:#0f172a;border:1px solid rgba(16,185,129,0.4);border-radius:22px;padding:22px 18px;color:#f8fafc;text-align:center;">' +
+        '<div style="width:52px;height:52px;margin:0 auto 10px;border-radius:50%;background:rgba(16,185,129,0.16);border:2px solid #10b981;display:flex;align-items:center;justify-content:center;font-size:24px;color:#34d399;">✓</div>' +
+        '<p style="margin:0;font-size:11px;font-weight:800;color:#34d399;letter-spacing:1px;">TRANSACTION SUCCESSFUL</p>' +
+        '<h2 style="margin:6px 0 14px;font-size:24px;font-weight:900;">' + amount + '</h2>' +
+        '<div style="background:#090d16;border-radius:14px;padding:12px;text-align:left;font-size:12px;margin-bottom:16px;">' +
+          '<div style="display:flex;justify-content:space-between;gap:10px;padding:5px 0;"><span style="color:#94a3b8;">Details</span><span style="font-weight:700;text-align:right;">' + title + '</span></div>' +
+          (recipient ? '<div style="display:flex;justify-content:space-between;padding:5px 0;"><span style="color:#94a3b8;">Recipient</span><span style="font-weight:700;color:#22d3ee;">' + recipient + '</span></div>' : '') +
+          '<div style="display:flex;justify-content:space-between;padding:5px 0;"><span style="color:#94a3b8;">Date</span><span>' + nowStr + '</span></div>' +
+        '</div>' +
+        '<div style="display:flex;gap:8px;">' +
+          '<button type="button" id="p30ShareBtn" style="flex:1;padding:11px;border-radius:12px;background:rgba(6,182,212,0.16);border:1px solid #06b6d4;color:#22d3ee;font-size:12px;font-weight:800;">📤 Share</button>' +
+          '<button type="button" id="p30DoneBtn" style="flex:1.3;padding:11px;border-radius:12px;background:linear-gradient(135deg,#06b6d4,#10b981);border:none;color:#041017;font-size:13px;font-weight:900;">Done</button>' +
+        '</div>' +
+      '</div>';
+
+    document.body.appendChild(modal);
+    document.getElementById('p30DoneBtn').onclick = function () { modal.remove(); };
+    document.getElementById('p30ShareBtn').onclick = function () {
+      if (navigator.share) navigator.share({ title: 'PulsePay Receipt', text: shareText }).catch(function () {});
+      else if (navigator.clipboard) { navigator.clipboard.writeText(shareText); showToast('📋 Receipt copied!'); }
+    };
+  };
+
+  async function syncProfileBalance() {
+    try {
+      if (!navigator.onLine || document.hidden) return;
+      if (typeof currentUser === 'undefined' || !currentUser || typeof supabase === 'undefined') return;
+
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('id', currentUser.id)
+        .maybeSingle();
+
+      if (error || !data) return;
+      const rawBal = data.balance ?? data.wallet_balance ?? data.wallet ?? null;
+      if (rawBal === null) return;
+
+      const formatted = '₦' + Number(rawBal).toLocaleString('en-NG', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
+
+      const balEl =
+        document.getElementById('walletBalance') ||
+        document.getElementById('userBalance') ||
+        Array.from(document.querySelectorAll('h1,h2,h3,div,span')).find(function (el) {
+          return el.children.length === 0 && /^₦[\d,]+(\.\d{2})?$/.test((el.textContent || '').trim());
+        });
+
+      if (balEl && balEl.textContent.trim() !== formatted) {
+        balEl.textContent = formatted;
+        if (typeof loadRecentActivity === 'function') loadRecentActivity();
+        else if (typeof loadTransactions === 'function') loadTransactions();
+      }
+    } catch (_) {}
+  }
+
+  setInterval(syncProfileBalance, 5000);
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) syncProfileBalance();
+  });
+
+  let lastToastMsg = '';
+  let lastToastAt = 0;
+
+  const toastObserver = new MutationObserver(function (mutations) {
+    if (document.body.innerText.indexOf('Transaction Receipt') !== -1) return;
+
+    for (let i = 0; i < mutations.length; i++) {
+      const m = mutations[i];
+      for (let j = 0; j < m.addedNodes.length; j++) {
+        const node = m.addedNodes[j];
+        if (!node || node.nodeType !== 1 || node.id === 'p30ReceiptModal') continue;
+        const text = (node.textContent || '').trim();
+        if (!text || text.length > 140) continue;
+        if (text === lastToastMsg && Date.now() - lastToastAt < 4000) continue;
+
+        const isRealTxToast =
+          /(delivered|transfer.*sent|p2p.*sent|bill.*paid|airtime.*sent|data.*sent|purchased|funded)/i.test(text) &&
+          !/(receipt|tap for receipt|admin credit|push|device|sync|copied|logged|welcome|offline|failed|error|insufficient)/i.test(text);
+
+        if (isRealTxToast) {
+          lastToastMsg = text;
+          lastToastAt = Date.now();
+          const amtMatch = text.match(/₦[\d,]+(\.\d{1,2})?/);
+          const phoneMatch = text.match(/\b0(70|80|81|90|91)\d{8}\b/);
+          window.showPulseInstantReceipt({
+            title: text.replace(/^[✅🎉⚡💸💰🧾💳\s]+/, ''),
+            amount: amtMatch ? amtMatch[0] : 'Confirmed',
+            recipient: phoneMatch ? phoneMatch[0] : ''
+          });
+          setTimeout(syncProfileBalance, 1000);
+        }
+      }
+    }
+  });
+
+  toastObserver.observe(document.body, { childList: true, subtree: true });
+})();
+        
