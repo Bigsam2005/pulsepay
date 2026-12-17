@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pulsepay-v5';
+const CACHE_NAME = 'pulsepay-v6';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -14,10 +14,6 @@ self.addEventListener('fetch', (event) => {
     fetch(event.request).catch(() => caches.match(event.request))
   );
 });
-
-// =========================================================
-// PHASE 27: Background VAPID Web Push & Click Routing
-// =========================================================
 
 self.addEventListener('push', (event) => {
   let payload = {
@@ -74,4 +70,3 @@ self.addEventListener('notificationclick', (event) => {
     })
   );
 });
-                      
