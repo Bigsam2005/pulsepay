@@ -3084,22 +3084,37 @@ function urlBase64ToUint8Array(base64String) {
 
 window.registerPulseWebPush = async (interactive = false) => {
   try {
-    if (!currentUser) return false;
+    if (!currentUser) {
+      if (interactive) showToast('Please log in first');
+      return false;
+    }
     if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
       if (interactive) showToast('Push alerts not supported on this browser');
       return false;
     }
 
+    if (interactive) showToast('⏳ Checking notification permission...');
     let permission = Notification.permission;
     if (permission === 'default') {
       permission = await Notification.requestPermission();
     }
     if (permission !== 'granted') {
-      if (interactive) showToast('Enable notifications in browser/app settings');
+      if (interactive) showToast('⚠️ Blocked: Allow Notifications in Chrome site settings');
       return false;
     }
 
-    const reg = await navigator.serviceWorker.ready;
+    if (interactive) showToast('⏳ Connecting Service Worker...');
+    // Ensure /sw.js is registered even if index.html didn't register it yet
+    let reg = await navigator.serviceWorker.getRegistration();
+    if (!reg) {
+      reg = await navigator.serviceWorker.register('/sw.js');
+    }
+    // Wait up to 4 seconds for active worker so it never hangs silently
+    await Promise.race([
+      navigator.serviceWorker.ready,
+      new Promise((resolve) => setTimeout(resolve, 4000))
+    ]);
+
     let sub = await reg.pushManager.getSubscription();
     if (!sub) {
       sub = await reg.pushManager.subscribe({
@@ -3109,7 +3124,10 @@ window.registerPulseWebPush = async (interactive = false) => {
     }
 
     const subJson = sub.toJSON();
-    if (!subJson?.endpoint || !subJson?.keys?.p256dh || !subJson?.keys?.auth) return false;
+    if (!subJson?.endpoint || !subJson?.keys?.p256dh || !subJson?.keys?.auth) {
+      if (interactive) showToast('❌ Browser returned incomplete push keys');
+      return false;
+    }
 
     const { error } = await supabase.from('push_subscriptions').upsert(
       {
@@ -3124,19 +3142,18 @@ window.registerPulseWebPush = async (interactive = false) => {
     );
 
     if (error) {
-      if (interactive) showToast('❌ Push sync error: ' + error.message);
+      if (interactive) showToast('❌ DB Save Error: ' + error.message);
       return false;
     }
 
-    if (interactive) showToast('🔔 Background lock-screen alerts active!');
+    if (interactive) showToast('🔔 Device synced for lock-screen alerts!');
     return true;
   } catch (err) {
-    if (interactive) showToast('Push setup error: ' + (err?.message || 'Try again'));
+    if (interactive) showToast('❌ Push Error: ' + (err?.message || 'Try again'));
     return false;
   }
 };
 
-// Auto-register push subscription once logged in (silent if already granted, or 1-tap prompt)
 (function initAutoVapidPush() {
   let attempted = false;
   const runOnce = () => {
@@ -3148,10 +3165,8 @@ window.registerPulseWebPush = async (interactive = false) => {
   document.addEventListener('click', runOnce, { once: true });
 })();
 
-// Override Phase 22 enablePulseNotifications so manual trigger also saves VAPID subscription
 window.enablePulseNotifications = () => window.registerPulseWebPush(true);
 
-// Inject Founder Push Broadcast Card inside Admin Modal
 function injectAdminBroadcastUI() {
   const modalBox = document.querySelector('#adminModal .modal-box');
   if (!modalBox || document.getElementById('admPushBroadcastBox')) return;
@@ -3162,7 +3177,7 @@ function injectAdminBroadcastUI() {
   box.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
       <p style="font-size:12px;font-weight:800;color:#22d3ee;">📣 Lock-Screen Push Broadcast</p>
-      <span id="admPushSubCount" style="font-size:10px;color:#34d399;font-weight:700;">Loading devices...</span>
+      <span id="admPushSubCount" style="font-size:10px;color:#34d399;font-weight:700;">0 device(s)</span>
     </div>
     <input id="admPushTitle" placeholder="Alert Title (e.g. 🔥 MTN 1GB Awoof Drop!)" style="margin:0 0 6px;padding:8px 10px;font-size:12px;width:100%;" />
     <input id="admPushMsg" placeholder="Message (e.g. Grab 1GB SME at wholesale rate right now!)" style="margin:0 0 8px;padding:8px 10px;font-size:12px;width:100%;" />
@@ -3189,9 +3204,7 @@ window.refreshPushDeviceCount = async () => {
   const { count, error } = await supabase
     .from('push_subscriptions')
     .select('*', { count: 'exact', head: true });
-  if (!error) {
-    el.textContent = `${count || 0} device(s) subscribed`;
-  }
+  el.textContent = error ? 'Ready' : `${count || 0} device(s) subscribed`;
 };
 
 window.sendAdminPushBroadcast = async (isBroadcast) => {
@@ -3215,7 +3228,14 @@ window.sendAdminPushBroadcast = async (isBroadcast) => {
   });
 
   if (error || !data?.success) {
-    return showToast('❌ ' + (data?.error || error?.message || 'Push failed'));
+    let msg = data?.error || error?.message || 'Push failed';
+    try {
+      if (error?.context) {
+        const errBody = await error.context.json();
+        if (errBody?.error) msg = errBody.error;
+      }
+    } catch (_) {}
+    return showToast('❌ ' + msg);
   }
 
   if (isBroadcast) {
@@ -3227,12 +3247,7 @@ window.sendAdminPushBroadcast = async (isBroadcast) => {
 };
 
 setInterval(injectAdminBroadcastUI, 900);
-
-
-
-
-
-
+    
 
 
 
