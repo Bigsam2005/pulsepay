@@ -3603,7 +3603,6 @@ window.triggerTxPush = async (title, message, targetUserId = null) => {
 (function initPhase30FintechPolish() {
   const SNAP_KEY = 'pulsepay_dash_snap_v2';
 
-  // Helper: locate exact Auth screen & Dashboard container from live DOM
   function getContainers() {
     const loginBtn = Array.from(document.querySelectorAll('button')).find(
       (b) => /^log in$/i.test((b.textContent || '').trim())
@@ -3643,7 +3642,7 @@ window.triggerTxPush = async (title, message, targetUserId = null) => {
   // 1. Snapshot dashboard state continuously while online
   setInterval(() => {
     if (!navigator.onLine) return;
-    const { authBox, dashBox } = getContainers();
+    const { dashBox } = getContainers();
     const isDashVisible = dashBox && !dashBox.classList.contains('hidden') && dashBox.offsetParent !== null;
     if (!isDashVisible) return;
 
@@ -3739,56 +3738,51 @@ window.triggerTxPush = async (title, message, targetUserId = null) => {
     });
 
     const receiptText =
-      `PULSEPAY TRANSACTION RECEIPT\n` +
-      `Status: ${status}\n` +
-      `Service: ${title}\n` +
-      `Amount: ${amount}\n` +
-      (recipient ? `Recipient: ${recipient}\n` : '') +
-      (reference ? `Reference: ${reference}\n` : '') +
-      `Date: ${nowStr}`;
+      'PULSEPAY TRANSACTION RECEIPT\n' +
+      'Status: ' + status + '\n' +
+      'Service: ' + title + '\n' +
+      'Amount: ' + amount + '\n' +
+      (recipient ? 'Recipient: ' + recipient + '\n' : '') +
+      (reference ? 'Reference: ' + reference + '\n' : '') +
+      'Date: ' + nowStr;
 
     const modal = document.createElement('div');
     modal.id = 'p30ReceiptModal';
     modal.style.cssText =
       'position:fixed;inset:0;background:rgba(4,8,16,0.86);backdrop-filter:blur(6px);z-index:99999;display:flex;align-items:center;justify-content:center;padding:18px;';
 
-    modal.innerHTML = `
-      <div style="width:100%;max-width:360px;background:#0f172a;border:1px solid rgba(16,185,129,0.38);border-radius:22px;padding:22px 18px;color:#f8fafc;box-shadow:0 24px 60px rgba(0,0,0,0.65);text-align:center;">
-        <div style="width:54px;height:54px;margin:0 auto 10px;border-radius:50%;background:rgba(16,185,129,0.16);border:2px solid #10b981;display:flex;align-items:center;justify-content:center;font-size:26px;color:#34d399;">✓</div>
-        <p style="margin:0;font-size:11px;font-weight:800;letter-spacing:1px;color:#34d399;text-transform:uppercase;">Transaction ${status}</p>
-        <h2 style="margin:6px 0 14px;font-size:28px;font-weight:900;color:#ffffff;">${amount}</h2>
-        <div style="background:#090d16;border:1px solid rgba(255,255,255,0.08);border-radius:14px;padding:12px;text-align:left;font-size:12px;margin-bottom:16px;">
-          <div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid rgba(255,255,255,0.06);">
-            <span style="color:#94a3b8;">Service</span>
-            <span style="font-weight:700;color:#f1f5f9;text-align:right;max-width:62%;">${title}</span>
-          </div>
-          ${
-            recipient
-              ? `<div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid rgba(255,255,255,0.06);">
-                  <span style="color:#94a3b8;">Recipient</span>
-                  <span style="font-weight:700;color:#22d3ee;">${recipient}</span>
-                </div>`
-              : ''
-          }
-          ${
-            reference
-              ? `<div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid rgba(255,255,255,0.06);">
-                  <span style="color:#94a3b8;">Reference</span>
-                  <span style="font-weight:600;color:#cbd5e1;font-size:11px;">${reference}</span>
-                </div>`
-              : ''
-          }
-          <div style="display:flex;justify-content:space-between;padding:5px 0;">
-            <span style="color:#94a3b8;">Date & Time</span>
-            <span style="font-weight:600;color:#cbd5e1;">${nowStr}</span>
-          </div>
-        </div>
-        <div style="display:flex;gap:8px;">
-          <button type="button" id="p30ShareReceiptBtn" style="flex:1;padding:11px;border-radius:12px;background:rgba(6,182,212,0.16);border:1px solid rgba(6,182,212,0.45);color:#22d3ee;font-size:12px;font-weight:800;cursor:pointer;">📤 Share</button>
-          <button type="button" id="p30CloseReceiptBtn" style="flex:1.3;padding:11px;border-radius:12px;background:linear-gradient(135deg,#06b6d4,#10b981);border:none;color:#041017;font-size:13px;font-weight:900;cursor:pointer;">Done</button>
-        </div>
-      </div>
-    `;
+    modal.innerHTML =
+      '<div style="width:100%;max-width:360px;background:#0f172a;border:1px solid rgba(16,185,129,0.38);border-radius:22px;padding:22px 18px;color:#f8fafc;box-shadow:0 24px 60px rgba(0,0,0,0.65);text-align:center;">' +
+        '<div style="width:54px;height:54px;margin:0 auto 10px;border-radius:50%;background:rgba(16,185,129,0.16);border:2px solid #10b981;display:flex;align-items:center;justify-content:center;font-size:26px;color:#34d399;">✓</div>' +
+        '<p style="margin:0;font-size:11px;font-weight:800;letter-spacing:1px;color:#34d399;text-transform:uppercase;">Transaction ' + status + '</p>' +
+        '<h2 style="margin:6px 0 14px;font-size:28px;font-weight:900;color:#ffffff;">' + amount + '</h2>' +
+        '<div style="background:#090d16;border:1px solid rgba(255,255,255,0.08);border-radius:14px;padding:12px;text-align:left;font-size:12px;margin-bottom:16px;">' +
+          '<div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid rgba(255,255,255,0.06);">' +
+            '<span style="color:#94a3b8;">Service</span>' +
+            '<span style="font-weight:700;color:#f1f5f9;text-align:right;max-width:62%;">' + title + '</span>' +
+          '</div>' +
+          (recipient
+            ? '<div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid rgba(255,255,255,0.06);">' +
+                '<span style="color:#94a3b8;">Recipient</span>' +
+                '<span style="font-weight:700;color:#22d3ee;">' + recipient + '</span>' +
+              '</div>'
+            : '') +
+          (reference
+            ? '<div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid rgba(255,255,255,0.06);">' +
+                '<span style="color:#94a3b8;">Reference</span>' +
+                '<span style="font-weight:600;color:#cbd5e1;font-size:11px;">' + reference + '</span>' +
+              '</div>'
+            : '') +
+          '<div style="display:flex;justify-content:space-between;padding:5px 0;">' +
+            '<span style="color:#94a3b8;">Date & Time</span>' +
+            '<span style="font-weight:600;color:#cbd5e1;">' + nowStr + '</span>' +
+          '</div>' +
+        '</div>' +
+        '<div style="display:flex;gap:8px;">' +
+          '<button type="button" id="p30ShareReceiptBtn" style="flex:1;padding:11px;border-radius:12px;background:rgba(6,182,212,0.16);border:1px solid rgba(6,182,212,0.45);color:#22d3ee;font-size:12px;font-weight:800;cursor:pointer;">📤 Share</button>' +
+          '<button type="button" id="p30CloseReceiptBtn" style="flex:1.3;padding:11px;border-radius:12px;background:linear-gradient(135deg,#06b6d4,#10b981);border:none;color:#041017;font-size:13px;font-weight:900;cursor:pointer;">Done</button>' +
+        '</div>' +
+      '</div>';
 
     document.body.appendChild(modal);
     document.getElementById('p30CloseReceiptBtn').onclick = () => modal.remove();
@@ -3804,7 +3798,7 @@ window.triggerTxPush = async (title, message, targetUserId = null) => {
     };
   };
 
-  // Auto-open receipt modal whenever a new debit/purchase/transfer hits transactions
+  // Auto-open receipt modal whenever a new purchase/bill/transfer hits transactions
   const seenReceiptIds = new Set();
   setInterval(() => {
     if (!window.currentUser || !window.supabase || window._p30ReceiptSub) return;
@@ -3824,29 +3818,9 @@ window.triggerTxPush = async (title, message, targetUserId = null) => {
           if (tx.id) seenReceiptIds.add(tx.id);
 
           const type = (tx.type || '').toLowerCase();
-          // Pop receipt automatically for purchases, bills, and transfers
-  
+          if (!type.includes('admin_credit')) {
+            window.showPulseInstantReceipt({
     
-
-        
-                                 
-    
-
-
-
-
-
-
-
-                                     
-
-
-
-
-
-
-
-
 
 
 
