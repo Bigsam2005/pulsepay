@@ -3524,6 +3524,80 @@ window.triggerTxPush = async (title, message, targetUserId = null) => {
     wrap.appendChild(eyeBtn);
   }, 700);
 })();
+// =========================================================
+// PHASE 29B: OFFLINE DASHBOARD SESSION PERSISTENCE
+// =========================================================
+(function keepDashboardAliveOffline() {
+  const SNAP_KEY = 'pulsepay_offline_snapshot_v1';
+
+  // 1. Continuously snapshot dashboard info while online & logged in
+  setInterval(() => {
+    if (!navigator.onLine || !currentUser) return;
+    const dash = document.getElementById('dashboardSection') || document.getElementById('appSection');
+    if (!dash || dash.classList.contains('hidden')) return;
+
+    const balEl = document.getElementById('walletBalance') || document.getElementById('userBalance');
+    const nameEl = document.getElementById('userNameDisplay') || document.getElementById('greetingName');
+    localStorage.setItem(
+      SNAP_KEY,
+      JSON.stringify({
+        uid: currentUser.id,
+        email: currentUser.email,
+        balanceText: balEl ? balEl.textContent : null,
+        nameText: nameEl ? nameEl.textContent : null,
+        savedAt: Date.now()
+      })
+    );
+  }, 2500);
+
+  // 2. If offline on load/refresh, keep user on Dashboard with cached balance instead of Log In
+  async function restoreOfflineDashboard() {
+    if (navigator.onLine) return;
+    const raw = localStorage.getItem(SNAP_KEY);
+    if (!raw) return;
+
+    try {
+      const snap = JSON.parse(raw);
+      const { data } = await supabase.auth.getSession();
+      const sessionUser = data?.session?.user || { id: snap.uid, email: snap.email };
+      if (!sessionUser?.email) return;
+
+      window.currentUser = sessionUser;
+
+      const authBox = document.getElementById('authSection') || document.getElementById('loginSection');
+      const dash = document.getElementById('dashboardSection') || document.getElementById('appSection');
+      if (authBox) authBox.classList.add('hidden');
+      if (dash) dash.classList.remove('hidden');
+
+      const balEl = document.getElementById('walletBalance') || document.getElementById('userBalance');
+      const nameEl = document.getElementById('userNameDisplay') || document.getElementById('greetingName');
+      if (balEl && snap.balanceText) balEl.textContent = snap.balanceText;
+      if (nameEl && snap.nameText) nameEl.textContent = snap.nameText;
+
+      if (!document.getElementById('pulseOfflineBanner')) {
+        const banner = document.createElement('div');
+        banner.id = 'pulseOfflineBanner';
+        banner.style.cssText =
+          'background:rgba(245,158,11,0.16);border:1px solid rgba(245,158,11,0.45);color:#fbbf24;font-size:11px;font-weight:700;text-align:center;padding:7px 12px;border-radius:10px;margin:8px 14px;';
+        banner.textContent = '📡 Offline Mode — Showing last synced balance';
+        (dash || document.body).prepend(banner);
+      }
+    } catch (_) {}
+  }
+
+  setTimeout(restoreOfflineDashboard, 400);
+  setTimeout(restoreOfflineDashboard, 1300);
+
+  // 3. Auto-sync live balance the moment mobile data/Wi-Fi returns
+  window.addEventListener('online', () => {
+    const banner = document.getElementById('pulseOfflineBanner');
+    if (banner) banner.remove();
+    showToast('🟢 Back online — syncing wallet...');
+    if (typeof loadDashboard === 'function') loadDashboard();
+    else window.location.reload();
+  });
+})();
+    
 
         
                                  
