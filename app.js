@@ -3364,7 +3364,7 @@ window.triggerTxPush = async (title, message, targetUserId = null) => {
   setInterval(attachCatchAll, 2000);
 })();
 // =========================================================
-// PHASE 28: STRICT SIGN-UP VALIDATION & UX UPGRADE
+// PHASE 28: STRICT SIGN-UP VALIDATION & UX UPGRADE (FIXED)
 // =========================================================
 (function upgradePulseSignUp() {
   function normalizeNgPhone(raw) {
@@ -3376,20 +3376,21 @@ window.triggerTxPush = async (title, message, targetUserId = null) => {
   }
 
   function enhanceSignUpFields() {
-    const inputs = Array.from(document.querySelectorAll('input'));
+    const inputs = Array.from(document.querySelectorAll('input')).filter(
+      (el) => el.offsetParent !== null
+    );
     const nameInput = inputs.find((el) => /full name/i.test(el.placeholder || ''));
     const phoneInput = inputs.find((el) => /phone/i.test(el.placeholder || ''));
     const pinInput = inputs.find((el) => /pin/i.test(el.placeholder || ''));
-    const emailInput = inputs.find((el) => /email/i.test(el.placeholder || '') && el.offsetParent !== null);
-    const passInput = inputs.find((el) => el.type === 'password' && el.offsetParent !== null);
+    const emailInput = inputs.find((el) => /email/i.test(el.placeholder || ''));
+    const passInput = inputs.find((el) => /password/i.test(el.placeholder || ''));
     const submitBtn = Array.from(document.querySelectorAll('button')).find(
       (b) => /create free account/i.test(b.textContent || '') && b.offsetParent !== null
     );
 
-    if (!submitBtn || submitBtn.dataset.p28Bound) return;
-    submitBtn.dataset.p28Bound = '1';
+    if (!submitBtn || submitBtn.dataset.p28Fixed) return;
+    submitBtn.dataset.p28Fixed = '1';
 
-    // 1. Auto-clean phone & PIN as user types
     if (phoneInput) {
       phoneInput.setAttribute('inputmode', 'tel');
       phoneInput.setAttribute('maxlength', '14');
@@ -3407,7 +3408,7 @@ window.triggerTxPush = async (title, message, targetUserId = null) => {
       });
     }
 
-    // 2. Add Show/Hide toggle button inside Password field
+    // Add Show/Hide toggle on the actual Password field
     if (passInput && !passInput.dataset.eyeAdded) {
       passInput.dataset.eyeAdded = '1';
       const wrap = document.createElement('div');
@@ -3428,7 +3429,6 @@ window.triggerTxPush = async (title, message, targetUserId = null) => {
       wrap.appendChild(eyeBtn);
     }
 
-    // 3. Intercept Create Free Account click before signup runs
     submitBtn.addEventListener(
       'click',
       (e) => {
@@ -3438,7 +3438,6 @@ window.triggerTxPush = async (title, message, targetUserId = null) => {
         const email = (emailInput?.value || '').trim();
         const password = passInput?.value || '';
 
-        // Validate Full Name (must have at least First & Last name)
         const nameParts = fullName.split(' ').filter((p) => p.length >= 2);
         if (nameParts.length < 2) {
           e.stopImmediatePropagation();
@@ -3447,7 +3446,6 @@ window.triggerTxPush = async (title, message, targetUserId = null) => {
           return showToast('⚠️ Enter your Full Name (First & Last name)');
         }
 
-        // Validate Nigerian 11-digit Phone Number
         if (!/^0(70|80|81|90|91)\d{8}$/.test(phone)) {
           e.stopImmediatePropagation();
           e.preventDefault();
@@ -3456,7 +3454,6 @@ window.triggerTxPush = async (title, message, targetUserId = null) => {
         }
         if (phoneInput) phoneInput.value = phone;
 
-        // Validate 4-Digit Transaction PIN (any 4 numbers allowed)
         if (!/^\d{4}$/.test(pin)) {
           e.stopImmediatePropagation();
           e.preventDefault();
@@ -3464,13 +3461,13 @@ window.triggerTxPush = async (title, message, targetUserId = null) => {
           return showToast('⚠️ Create a 4-digit numeric Transaction PIN');
         }
 
-        // Validate Email & Password
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
           e.stopImmediatePropagation();
           e.preventDefault();
           emailInput?.focus();
           return showToast('⚠️ Enter a valid email address');
         }
+
         if (password.length < 6) {
           e.stopImmediatePropagation();
           e.preventDefault();
@@ -3484,7 +3481,7 @@ window.triggerTxPush = async (title, message, targetUserId = null) => {
 
   setInterval(enhanceSignUpFields, 700);
 })();
-
+        
                                  
     
 
