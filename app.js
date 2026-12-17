@@ -3636,3 +3636,68 @@ window.triggerTxPush = async (title, message, targetUserId = null) => {
     }
   }, 500);
 })();
+// =========================================================
+// PHASE 30B: INSTANT POST-TRANSACTION RECEIPT POP-UP
+// =========================================================
+(function initPhase30ReceiptModal() {
+  window.showPulseInstantReceipt = function (info) {
+    const old = document.getElementById('p30ReceiptModal');
+    if (old) old.remove();
+
+    const title = info.title || 'PulsePay Transaction';
+    const amount = info.amount || '₦0.00';
+    const recipient = info.recipient || '';
+    const ref = info.reference || '';
+    const nowStr = new Date().toLocaleString('en-NG', {
+      day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
+    });
+
+    const shareText = 'PULSEPAY RECEIPT\nStatus: Successful\nService: ' + title + '\nAmount: ' + amount +
+      (recipient ? '\nRecipient: ' + recipient : '') + (ref ? '\nRef: ' + ref : '') + '\nDate: ' + nowStr;
+
+    const modal = document.createElement('div');
+    modal.id = 'p30ReceiptModal';
+    modal.style.cssText = 'position:fixed;inset:0;background:rgba(4,8,16,0.88);backdrop-filter:blur(6px);z-index:99999;display:flex;align-items:center;justify-content:center;padding:18px;';
+    modal.innerHTML =
+      '<div style="width:100%;max-width:350px;background:#0f172a;border:1px solid rgba(16,185,129,0.4);border-radius:22px;padding:22px 18px;color:#f8fafc;text-align:center;">' +
+        '<div style="width:52px;height:52px;margin:0 auto 10px;border-radius:50%;background:rgba(16,185,129,0.16);border:2px solid #10b981;display:flex;align-items:center;justify-content:center;font-size:24px;color:#34d399;">✓</div>' +
+        '<p style="margin:0;font-size:11px;font-weight:800;color:#34d399;letter-spacing:1px;">TRANSACTION SUCCESSFUL</p>' +
+        '<h2 style="margin:6px 0 14px;font-size:28px;font-weight:900;">' + amount + '</h2>' +
+        '<div style="background:#090d16;border-radius:14px;padding:12px;text-align:left;font-size:12px;margin-bottom:16px;">' +
+          '<div style="display:flex;justify-content:space-between;padding:5px 0;"><span style="color:#94a3b8;">Service</span><span style="font-weight:700;">' + title + '</span></div>' +
+          (recipient ? '<div style="display:flex;justify-content:space-between;padding:5px 0;"><span style="color:#94a3b8;">Recipient</span><span style="font-weight:700;color:#22d3ee;">' + recipient + '</span></div>' : '') +
+          (ref ? '<div style="display:flex;justify-content:space-between;padding:5px 0;"><span style="color:#94a3b8;">Reference</span><span style="font-size:11px;">' + ref + '</span></div>' : '') +
+          '<div style="display:flex;justify-content:space-between;padding:5px 0;"><span style="color:#94a3b8;">Date</span><span>' + nowStr + '</span></div>' +
+        '</div>' +
+        '<div style="display:flex;gap:8px;">' +
+          '<button type="button" id="p30ShareBtn" style="flex:1;padding:11px;border-radius:12px;background:rgba(6,182,212,0.16);border:1px solid #06b6d4;color:#22d3ee;font-size:12px;font-weight:800;">📤 Share</button>' +
+          '<button type="button" id="p30DoneBtn" style="flex:1.3;padding:11px;border-radius:12px;background:linear-gradient(135deg,#06b6d4,#10b981);border:none;color:#041017;font-size:13px;font-weight:900;">Done</button>' +
+        '</div>' +
+      '</div>';
+
+    document.body.appendChild(modal);
+    document.getElementById('p30DoneBtn').onclick = function () { modal.remove(); };
+    document.getElementById('p30ShareBtn').onclick = function () {
+      if (navigator.share) navigator.share({ title: 'PulsePay Receipt', text: shareText }).catch(function () {});
+      else if (navigator.clipboard) { navigator.clipboard.writeText(shareText); showToast('📋 Receipt copied!'); }
+    };
+  };
+
+  const seen = new Set();
+  setInterval(function () {
+    if (!window.currentUser || !window.supabase || window._p30RecSub) return;
+    window._p30RecSub = window.supabase.channel('p30-rec-' + window.currentUser.id)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'transactions', filter: 'user_id=eq.' + window.currentUser.id }, function (p) {
+        const tx = p.new;
+        if (!tx || (tx.id && seen.has(tx.id))) return;
+        if (tx.id) seen.add(tx.id);
+        window.showPulseInstantReceipt({
+          title: tx.description || tx.plan_name || tx.type || 'PulsePay Transaction',
+          amount: '₦' + Number(tx.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 }),
+          recipient: tx.phone || tx.recipient || '',
+          reference: tx.reference || (tx.id ? String(tx.id).slice(0, 12).toUpperCase() : '')
+        });
+      }).subscribe();
+  }, 1500);
+})();
+
