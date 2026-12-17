@@ -3481,6 +3481,50 @@ window.triggerTxPush = async (title, message, targetUserId = null) => {
 
   setInterval(enhanceSignUpFields, 700);
 })();
+// =========================================================
+// PHASE 29A: FRIENDLY OFFLINE TOAST + LOGIN PASSWORD TOGGLE
+// =========================================================
+(function polishOfflineAndLogin() {
+  // 1. Replace raw "Failed to fetch" toast with a user-friendly offline message
+  if (typeof window.showToast === 'function' && !window.showToast._p29Wrapped) {
+    const origToast = window.showToast;
+    window.showToast = function (msg, ...rest) {
+      const text = String(msg || '');
+      if (/failed to fetch|networkerror|load failed/i.test(text)) {
+        return origToast('📡 You are offline — turn on mobile data to connect', ...rest);
+      }
+      return origToast(msg, ...rest);
+    };
+    window.showToast._p29Wrapped = true;
+  }
+
+  // 2. Add Show/Hide toggle to Log In password field too
+  setInterval(() => {
+    const passInput = Array.from(document.querySelectorAll('input[type="password"]')).find(
+      (el) => el.offsetParent !== null && !el.dataset.eyeAdded
+    );
+    if (!passInput) return;
+    passInput.dataset.eyeAdded = '1';
+
+    const wrap = document.createElement('div');
+    wrap.style.cssText = 'position:relative;width:100%;';
+    passInput.parentNode.insertBefore(wrap, passInput);
+    wrap.appendChild(passInput);
+
+    const eyeBtn = document.createElement('button');
+    eyeBtn.type = 'button';
+    eyeBtn.textContent = 'Show';
+    eyeBtn.style.cssText =
+      'position:absolute;right:12px;top:50%;transform:translateY(-50%);background:none;border:none;color:#22d3ee;font-size:11px;font-weight:700;cursor:pointer;padding:4px;';
+    eyeBtn.onclick = () => {
+      const isHidden = passInput.type === 'password';
+      passInput.type = isHidden ? 'text' : 'password';
+      eyeBtn.textContent = isHidden ? 'Hide' : 'Show';
+    };
+    wrap.appendChild(eyeBtn);
+  }, 700);
+})();
+
         
                                  
     
