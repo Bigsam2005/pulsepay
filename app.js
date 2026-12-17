@@ -3703,5 +3703,57 @@ window.triggerTxPush = async (title, message, targetUserId = null) => {
     window.showToast._p30ReceiptHook = true;
   }
 })();
+// =========================================================
+// PHASE 30C: DOM TOAST RECEIPT OBSERVER + LIVE BALANCE SYNC
+// =========================================================
+(function initPhase30DOMObserverAndLiveSync() {
+  let lastReceiptText = '';
+  let lastReceiptTime = 0;
+
+  // 1. Watch the actual #toast element on screen so NO transaction success is ever missed
+  setInterval(function () {
+    const toastEl = document.getElementById('toast');
+    if (!toastEl || toastEl._p30Observed) return;
+    toastEl._p30Observed = true;
+
+    const obs = new MutationObserver(function () {
+      const text = (toastEl.textContent || '').trim();
+      if (!text || (text === lastReceiptText && Date.now() - lastReceiptTime < 4000)) return;
+
+      const isTxSuccess =
+        /(delivered|sent|transfer.*success|funded|credited|bill.*paid|recharge|pin|card|purchased|payment.*confirmed|order.*success|completed)/i.test(text) &&
+        !/(push|device|test|sync|copied|logged|welcome|sign|password|pin\s+updated|offline|failed|error|insufficient|enter|select)/i.test(text);
+
+      if (isTxSuccess && typeof window.showPulseInstantReceipt === 'function') {
+        lastReceiptText = text;
+        lastReceiptTime = Date.now();
+        const amtMatch = text.match(/₦[\d,]+(\.\d{1,2})?/);
+        const phoneMatch = text.match(/\b0(70|80|81|90|91)\d{8}\b/);
+        window.showPulseInstantReceipt({
+          title: text.replace(/^[✅🎉⚡💸💰🧾💳\s]+/, ''),
+          amount: amtMatch ? amtMatch[0] : 'Confirmed',
+          recipient: phoneMatch ? phoneMatch[0] : ''
+        });
+      }
+    });
+
+    obs.observe(toastEl, { childList: true, characterData: true, subtree: true });
+  }, 600);
+
+  // 2. Auto-refresh user wallet balance every 6 seconds while online & tab is active
+  setInterval(function () {
+    if (!navigator.onLine || document.hidden) return;
+    if (typeof loadDashboard === 'function' && typeof currentUser !== 'undefined' && currentUser) {
+      loadDashboard();
+    }
+  }, 6000);
+
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden && navigator.onLine && typeof loadDashboard === 'function' && typeof currentUser !== 'undefined' && currentUser) {
+      loadDashboard();
+    }
+  });
+})();
+
 
   
