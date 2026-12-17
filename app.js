@@ -3754,6 +3754,82 @@ window.triggerTxPush = async (title, message, targetUserId = null) => {
     }
   });
 })();
+// =========================================================
+// PHASE 30D: DIRECT WALLET BALANCE POLL + BODY TOAST RECEIPT
+// =========================================================
+(function initPhase30DirectSync() {
+  // 1. Live wallet balance sync directly from Supabase 'wallets' table every 5s
+  async function syncLiveWalletBalance() {
+    try {
+      if (!navigator.onLine || document.hidden) return;
+      if (typeof currentUser === 'undefined' || !currentUser || typeof supabase === 'undefined') return;
+
+      const { data, error } = await supabase
+        .from('wallets')
+        .select('balance')
+        .eq('user_id', currentUser.id)
+        .maybeSingle();
+
+      if (error || !data) return;
+      const formatted = '₦' + Number(data.balance || 0).toLocaleString('en-NG', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
+
+      const balEl =
+        document.getElementById('walletBalance') ||
+        document.getElementById('userBalance') ||
+        Array.from(document.querySelectorAll('h1,h2,h3,div,span')).find(function (el) {
+          return el.children.length === 0 && /^₦[\d,]+(\.\d{2})?$/.test((el.textContent || '').trim());
+        });
+
+      if (balEl && balEl.textContent.trim() !== formatted) {
+        balEl.textContent = formatted;
+      }
+    } catch (_) {}
+  }
+
+  setInterval(syncLiveWalletBalance, 5000);
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) syncLiveWalletBalance();
+  });
+
+  // 2. Watch document.body for any success toast pop-up & open Digital Receipt Modal
+  let lastText = '';
+  let lastAt = 0;
+
+  const bodyObs = new MutationObserver(function (mutations) {
+    for (let i = 0; i < mutations.length; i++) {
+      const m = mutations[i];
+      for (let j = 0; j < m.addedNodes.length; j++) {
+        const node = m.addedNodes[j];
+        if (!node || node.nodeType !== 1 || node.id === 'p30ReceiptModal') continue;
+        const text = (node.textContent || '').trim();
+        if (!text || text.length > 180) continue;
+        if (text === lastText && Date.now() - lastAt < 4000) continue;
+
+        const isTxSuccess =
+          /(delivered|sent|transfer.*success|funded|credited|bill.*paid|recharge|pin|card|purchased|payment.*confirmed|order.*success|completed)/i.test(text) &&
+          !/(push|device|test|sync|copied|logged|welcome|sign|password|pin\s+updated|offline|failed|error|insufficient|enter|select|loading)/i.test(text);
+
+        if (isTxSuccess && typeof window.showPulseInstantReceipt === 'function') {
+          lastText = text;
+          lastAt = Date.now();
+          const amtMatch = text.match(/₦[\d,]+(\.\d{1,2})?/);
+          const phoneMatch = text.match(/\b0(70|80|81|90|91)\d{8}\b/);
+          window.showPulseInstantReceipt({
+            title: text.replace(/^[✅🎉⚡💸💰🧾💳\s]+/, ''),
+            amount: amtMatch ? amtMatch[0] : 'Confirmed',
+            recipient: phoneMatch ? phoneMatch[0] : ''
+          });
+        }
+      }
+    }
+  });
+
+  bodyObs.observe(document.body, { childList: true, subtree: true });
+})();
+
 
 
   
