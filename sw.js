@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pulsepay-v6';
+const CACHE_NAME = 'pulsepay-v7';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -38,7 +38,6 @@ self.addEventListener('push', (event) => {
     badge: '/icon-192%20(4).png',
     tag: payload.tag,
     renotify: true,
-    vibrate:,
     data: {
       url: payload.url || '/'
     }
@@ -70,3 +69,4 @@ self.addEventListener('notificationclick', (event) => {
     })
   );
 });
+        
