@@ -3363,6 +3363,127 @@ window.triggerTxPush = async (title, message, targetUserId = null) => {
 
   setInterval(attachCatchAll, 2000);
 })();
+// =========================================================
+// PHASE 28: STRICT SIGN-UP VALIDATION & UX UPGRADE
+// =========================================================
+(function upgradePulseSignUp() {
+  function normalizeNgPhone(raw) {
+    let digits = (raw || '').replace(/\D/g, '');
+    if (digits.startsWith('234') && digits.length === 13) {
+      digits = '0' + digits.slice(3);
+    }
+    return digits;
+  }
+
+  function enhanceSignUpFields() {
+    const inputs = Array.from(document.querySelectorAll('input'));
+    const nameInput = inputs.find((el) => /full name/i.test(el.placeholder || ''));
+    const phoneInput = inputs.find((el) => /phone/i.test(el.placeholder || ''));
+    const pinInput = inputs.find((el) => /pin/i.test(el.placeholder || ''));
+    const emailInput = inputs.find((el) => /email/i.test(el.placeholder || '') && el.offsetParent !== null);
+    const passInput = inputs.find((el) => el.type === 'password' && el.offsetParent !== null);
+    const submitBtn = Array.from(document.querySelectorAll('button')).find(
+      (b) => /create free account/i.test(b.textContent || '') && b.offsetParent !== null
+    );
+
+    if (!submitBtn || submitBtn.dataset.p28Bound) return;
+    submitBtn.dataset.p28Bound = '1';
+
+    // 1. Auto-clean phone & PIN as user types
+    if (phoneInput) {
+      phoneInput.setAttribute('inputmode', 'tel');
+      phoneInput.setAttribute('maxlength', '14');
+      phoneInput.addEventListener('blur', () => {
+        const clean = normalizeNgPhone(phoneInput.value);
+        if (clean.length === 11) phoneInput.value = clean;
+      });
+    }
+
+    if (pinInput) {
+      pinInput.setAttribute('inputmode', 'numeric');
+      pinInput.setAttribute('maxlength', '4');
+      pinInput.addEventListener('input', () => {
+        pinInput.value = pinInput.value.replace(/\D/g, '').slice(0, 4);
+      });
+    }
+
+    // 2. Add Show/Hide toggle button inside Password field
+    if (passInput && !passInput.dataset.eyeAdded) {
+      passInput.dataset.eyeAdded = '1';
+      const wrap = document.createElement('div');
+      wrap.style.cssText = 'position:relative;width:100%;';
+      passInput.parentNode.insertBefore(wrap, passInput);
+      wrap.appendChild(passInput);
+
+      const eyeBtn = document.createElement('button');
+      eyeBtn.type = 'button';
+      eyeBtn.textContent = 'Show';
+      eyeBtn.style.cssText =
+        'position:absolute;right:12px;top:50%;transform:translateY(-50%);background:none;border:none;color:#22d3ee;font-size:11px;font-weight:700;cursor:pointer;padding:4px;';
+      eyeBtn.onclick = () => {
+        const isHidden = passInput.type === 'password';
+        passInput.type = isHidden ? 'text' : 'password';
+        eyeBtn.textContent = isHidden ? 'Hide' : 'Show';
+      };
+      wrap.appendChild(eyeBtn);
+    }
+
+    // 3. Intercept Create Free Account click before signup runs
+    submitBtn.addEventListener(
+      'click',
+      (e) => {
+        const fullName = (nameInput?.value || '').trim().replace(/\s+/g, ' ');
+        const phone = normalizeNgPhone(phoneInput?.value || '');
+        const pin = (pinInput?.value || '').trim();
+        const email = (emailInput?.value || '').trim();
+        const password = passInput?.value || '';
+
+        // Validate Full Name (must have at least First & Last name)
+        const nameParts = fullName.split(' ').filter((p) => p.length >= 2);
+        if (nameParts.length < 2) {
+          e.stopImmediatePropagation();
+          e.preventDefault();
+          nameInput?.focus();
+          return showToast('⚠️ Enter your Full Name (First & Last name)');
+        }
+
+        // Validate Nigerian 11-digit Phone Number
+        if (!/^0(70|80|81|90|91)\d{8}$/.test(phone)) {
+          e.stopImmediatePropagation();
+          e.preventDefault();
+          phoneInput?.focus();
+          return showToast('⚠️ Enter a valid 11-digit Nigerian phone number');
+        }
+        if (phoneInput) phoneInput.value = phone;
+
+        // Validate 4-Digit Transaction PIN (any 4 numbers allowed)
+        if (!/^\d{4}$/.test(pin)) {
+          e.stopImmediatePropagation();
+          e.preventDefault();
+          pinInput?.focus();
+          return showToast('⚠️ Create a 4-digit numeric Transaction PIN');
+        }
+
+        // Validate Email & Password
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          e.stopImmediatePropagation();
+          e.preventDefault();
+          emailInput?.focus();
+          return showToast('⚠️ Enter a valid email address');
+        }
+        if (password.length < 6) {
+          e.stopImmediatePropagation();
+          e.preventDefault();
+          passInput?.focus();
+          return showToast('⚠️ Password must be at least 6 characters');
+        }
+      },
+      true
+    );
+  }
+
+  setInterval(enhanceSignUpFields, 700);
+})();
 
                                  
     
