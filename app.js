@@ -3247,6 +3247,71 @@ window.sendAdminPushBroadcast = async (isBroadcast) => {
 };
 
 setInterval(injectAdminBroadcastUI, 900);
+// =========================================================
+// PHASE 27B: AUTOMATIC TRANSACTION LOCK-SCREEN PUSH ALERTS
+// =========================================================
+window.triggerTxPush = async (title, message, targetUserId = null) => {
+  try {
+    if (!currentUser || !title || !message) return;
+    await supabase.functions.invoke('send-push', {
+      body: {
+        title,
+        message,
+        url: '/',
+        targetUserId: targetUserId || currentUser.id,
+        broadcast: false,
+      },
+    });
+  } catch (_) {
+    // Silent fail so live transactions are never impacted
+  }
+};
+
+// Listen to new completed transactions in real time & push lock-screen alerts
+(function initRealtimeTxPush() {
+  const seenTxIds = new Set();
+
+  const attachWatcher = () => {
+    if (!currentUser || window._pulseTxPushChannel) return;
+
+    window._pulseTxPushChannel = supabase
+      .channel('pulse-tx-push-' + currentUser.id)
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'transactions',
+          filter: 'user_id=eq.' + currentUser.id,
+        },
+        (payload) => {
+          const tx = payload.new;
+          if (!tx || (tx.id && seenTxIds.has(tx.id))) return;
+          if (tx.id) seenTxIds.add(tx.id);
+
+          const amt = '₦' + Number(tx.amount || 0).toLocaleString();
+          const type = (tx.type || '').toLowerCase();
+          const desc = tx.description || tx.plan_name || tx.network || 'Wallet activity';
+
+          if (type.includes('deposit') || type.includes('fund') || type.includes('credit')) {
+            window.triggerTxPush('💰 Wallet Funded!', `${amt} has been added to your PulsePay wallet.`);
+          } else if (type.includes('p2p_in') || type.includes('transfer_in') || type.includes('received')) {
+            window.triggerTxPush('💸 Money Received!', `You received ${amt} (${desc}).`);
+          } else if (type.includes('p2p') || type.includes('transfer')) {
+            window.triggerTxPush('✅ Transfer Sent', `You sent ${amt} (${desc}).`);
+          } else if (type.includes('data') || type.includes('airtime') || type.includes('vtu')) {
+            window.triggerTxPush('⚡ VTU Delivered!', `${desc} (${amt}) completed successfully.`);
+          } else if (type.includes('bill') || type.includes('electric') || type.includes('cable')) {
+            window.triggerTxPush('🧾 Bill Paid!', `${desc} (${amt}) confirmed.`);
+          }
+        }
+      )
+      .subscribe();
+  };
+
+  setInterval(attachWatcher, 2000);
+})();
+                                 
     
 
 
