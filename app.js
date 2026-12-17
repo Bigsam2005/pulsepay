@@ -3311,6 +3311,59 @@ window.triggerTxPush = async (title, message, targetUserId = null) => {
 
   setInterval(attachWatcher, 2000);
 })();
+// =========================================================
+// PHASE 27C: CATCH-ALL TRANSACTION PUSH + RECHARGE CARD SUPPORT
+// =========================================================
+(function upgradeTxPushCatchAll() {
+  const seenIds = new Set();
+
+  const attachCatchAll = () => {
+    if (!currentUser || window._pulseCatchAllPush) return;
+    window._pulseCatchAllPush = supabase
+      .channel('pulse-catchall-push-' + currentUser.id)
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'transactions',
+          filter: 'user_id=eq.' + currentUser.id,
+        },
+        (payload) => {
+          const tx = payload.new;
+          if (!tx || (tx.id && seenIds.has(tx.id))) return;
+          if (tx.id) seenIds.add(tx.id);
+
+          const amt = '₦' + Number(tx.amount || 0).toLocaleString();
+          const type = (tx.type || '').toLowerCase();
+          const desc = tx.description || tx.plan_name || tx.network || 'Transaction';
+
+          // Catch recharge cards, airtime, or any debit not matched earlier
+          if (type.includes('card') || type.includes('pin') || type.includes('recharge')) {
+            window.triggerTxPush('💳 Recharge Card Ready!', `${desc} (${amt}) is ready in your history.`);
+          } else if (
+            !type.includes('deposit') &&
+            !type.includes('fund') &&
+            !type.includes('credit') &&
+            !type.includes('p2p') &&
+            !type.includes('transfer') &&
+            !type.includes('data') &&
+            !type.includes('airtime') &&
+            !type.includes('vtu') &&
+            !type.includes('bill') &&
+            !type.includes('electric') &&
+            !type.includes('cable')
+          ) {
+            window.triggerTxPush('🔔 PulsePay Receipt', `${desc} (${amt}) completed.`);
+          }
+        }
+      )
+      .subscribe();
+  };
+
+  setInterval(attachCatchAll, 2000);
+})();
+
                                  
     
 
