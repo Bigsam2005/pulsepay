@@ -3758,4 +3758,46 @@ window.triggerTxPush = async (title, message, targetUserId = null) => {
 
   toastObserver.observe(document.body, { childList: true, subtree: true });
 })();
+// =========================================================
+// PHASE 31: DATASTATION STUDENT TABS (HOT DEALS / DAILY / WEEKLY / MONTHLY)
+// =========================================================
+selectedCategory = 'Hot Deals';
+
+window.selectNetwork = (net) => {
+  selectedNetwork = net;
+  selectedPlanIndex = 0;
+  document.querySelectorAll('.net-btn').forEach((btn) => {
+    btn.style.borderColor = btn.dataset.net === net ? '#10b981' : 'rgba(255,255,255,0.12)';
+    btn.style.color = btn.dataset.net === net ? '#34d399' : '#cbd5e1';
+  });
+  window.selectCategory('Hot Deals');
+};
+
+const _origOpenData_P31 = window.openDataModal;
+window.openDataModal = async () => {
+  selectedCategory = 'Hot Deals';
+  if (_origOpenData_P31) await _origOpenData_P31();
+
+  const row = document.getElementById('catTabsRow');
+  if (row) {
+    const tabs = [
+      { key: 'Hot Deals', label: '🔥 Hot Deals' },
+      { key: 'Daily', label: 'Daily' },
+      { key: 'Weekly', label: 'Weekly' },
+      { key: 'Monthly', label: 'Monthly' },
+    ];
+    row.innerHTML = tabs
+      .map(
+        (t) =>
+          `<button onclick="selectCategory('${t.key}')" class="cat-btn" data-cat="${t.key}" style="padding:8px 2px;border-radius:10px;font-size:10px;font-weight:700;border:1px solid ${
+            t.key === 'Hot Deals' ? '#10b981' : 'rgba(255,255,255,0.12)'
+          };background:rgba(255,255,255,0.05);color:${
+            t.key === 'Hot Deals' ? '#34d399' : '#cbd5e1'
+          };">${t.label}</button>`
+      )
+      .join('');
+  }
+  window.selectCategory('Hot Deals');
+};
+
         
