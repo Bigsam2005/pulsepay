@@ -3964,6 +3964,32 @@ setInterval(() => {
     if (b.textContent.trim() === '✕') b.remove();
   });
 }, 400);
+// =========================================================
+// PHASE 33: CLEAN LOGOUT STATE & POLISHED INSTALL SUBTEXT
+// =========================================================
+setInterval(() => {
+  // 1. Remove duplicate Phase 12 '✕' button next to Save in Admin Plan cards
+  document.querySelectorAll('#admPlansList button').forEach((b) => {
+    if (b.textContent.trim() === '✕') b.remove();
+  });
+
+  // 2. Clean up install subtext (remove "No warning")
+  const wrap = document.getElementById('downloadApkLoginBtn');
+  if (wrap && wrap.innerHTML.includes('No warning')) {
+    wrap.innerHTML = wrap.innerHTML.replace(' • No warning', '');
+  }
+
+  // 3. Hide any leftover PulsePro banner when on the Login/Signup screen
+  const authScreen = document.getElementById('authScreen');
+  if (authScreen && !authScreen.classList.contains('hidden')) {
+    authScreen.querySelectorAll('div, button').forEach((el) => {
+      if (el.textContent && el.textContent.includes('PULSEPRO ACTIVE')) {
+        el.style.display = 'none';
+      }
+    });
+  }
+}, 400);
+
 
 
         
