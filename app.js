@@ -3958,5 +3958,12 @@ window.openAdminModal = async () => {
   admAllPlansCache = activePlans || [];
   renderFilteredAdminPlans();
 };
+// Remove duplicate Phase 12 '✕' button next to Save in Admin Plan cards
+setInterval(() => {
+  document.querySelectorAll('#admPlansList button').forEach((b) => {
+    if (b.textContent.trim() === '✕') b.remove();
+  });
+}, 400);
+
 
         
