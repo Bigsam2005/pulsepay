@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pulsepay-v9';
+const CACHE_NAME = 'pulsepay-v10';
 const APP_SHELL = [
   '/',
   '/index.html',
