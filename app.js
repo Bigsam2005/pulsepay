@@ -3799,5 +3799,164 @@ window.openDataModal = async () => {
   }
   window.selectCategory('Hot Deals');
 };
+// =========================================================
+// PHASE 32: CLEAN ADMIN PLAN MANAGER (FILTER TABS + REAL DELETE) & SAFE PWA INSTALL
+// =========================================================
+let deferredInstallPrompt = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+});
+
+// 1. Replace scary ".apk" download with clean 1-Tap Native App Install (zero Chrome warning)
+setTimeout(() => {
+  const wrap = document.getElementById('downloadApkLoginBtn');
+  if (!wrap) return;
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+  if (isIOS) return;
+
+  wrap.innerHTML = `
+    <button type="button" id="safePwaInstallBtn" style="display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:12px 14px;border-radius:12px;background:linear-gradient(135deg,rgba(6,182,212,0.18),rgba(16,185,129,0.18));border:1px solid #10b981;color:#34d399;font-size:13px;font-weight:800;cursor:pointer;">
+      📲 Install PulsePay App (Instant • Safe)
+    </button>
+    <p style="font-size:10.5px;color:#94a3b8;margin-top:6px;">
+      1-Tap Home Screen Install • No warning • <a href="/PulsePay.apk" download="PulsePay.apk" style="color:#22d3ee;text-decoration:underline;">Direct .apk</a>
+    </p>
+  `;
+
+  document.getElementById('safePwaInstallBtn').onclick = async () => {
+    if (deferredInstallPrompt) {
+      deferredInstallPrompt.prompt();
+      const { outcome } = await deferredInstallPrompt.userChoice;
+      if (outcome === 'accepted') {
+        deferredInstallPrompt = null;
+        showToast('🎉 PulsePay installed to your Home Screen!');
+      }
+    } else {
+      alert(
+        '📲 How to Install PulsePay Safely:\n\n' +
+        '1. Tap the 3 dots (⋮) at the top-right of Chrome\n' +
+        '2. Tap "Add to Home screen" or "Install app"\n' +
+        '3. Tap "Install" — zero security warning!'
+      );
+    }
+  };
+}, 750);
+
+// 2. Clean, Organized Founder Admin Panel (DataStation labels + Network Filter + Real ID Delete)
+let admPlanFilterNet = 'MTN';
+let admAllPlansCache = [];
+
+window.deletePlanById = async (id, label) => {
+  if (!window.confirm(`Permanently delete "${label}"?`)) return;
+  const { error } = await supabase.from('data_plans').delete().eq('id', id);
+  if (error) return showToast('❌ Delete failed: ' + error.message);
+  admAllPlansCache = admAllPlansCache.filter((p) => p.id !== id);
+  renderFilteredAdminPlans();
+  if (typeof fetchLivePlans === 'function') fetchLivePlans();
+  showToast('🗑️ Deleted: ' + label);
+};
+
+window.setAdmPlanFilter = (net) => {
+  admPlanFilterNet = net;
+  document.querySelectorAll('.adm-net-tab').forEach((b) => {
+    const active = b.dataset.net === net;
+    b.style.background = active ? '#10b981' : 'rgba(255,255,255,0.06)';
+    b.style.color = active ? '#041017' : '#cbd5e1';
+    b.style.borderColor = active ? '#10b981' : 'rgba(255,255,255,0.12)';
+  });
+  renderFilteredAdminPlans();
+};
+
+function renderFilteredAdminPlans() {
+  const listEl = document.getElementById('admPlansList');
+  if (!listEl) return;
+
+  const filtered =
+    admPlanFilterNet === 'ALL'
+      ? admAllPlansCache
+      : admAllPlansCache.filter((p) => p.network === admPlanFilterNet);
+
+  if (!filtered.length) {
+    listEl.innerHTML = `<p style="font-size:12px;color:#94a3b8;text-align:center;padding:14px;">No active plans under ${admPlanFilterNet}.</p>`;
+    return;
+  }
+
+  listEl.innerHTML = filtered
+    .map(
+      (p) => `
+      <div style="background:#090d16;border:1px solid rgba(255,255,255,0.07);padding:10px;border-radius:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:6px;">
+          <div style="font-size:11.5px;color:#fff;">
+            <b>${p.network} ${p.name}</b>
+            <span style="color:#34d399;font-size:10px;"> • ${p.category}</span>
+            <span style="color:#94a3b8;font-size:10px;"> (ID: ${p.vendor_code})</span>
+          </div>
+          <button type="button" onclick="deletePlanById('${p.id}', '${p.network} ${p.name}')" style="padding:4px 8px;border-radius:7px;background:rgba(239,68,68,0.16);border:1px solid rgba(239,68,68,0.5);color:#f87171;font-size:10px;font-weight:800;">✕ Delete</button>
+        </div>
+        <div style="display:flex;align-items:center;gap:5px;">
+          <input id="val_${p.id}" type="text" value="${p.validity || '30 Days'}" placeholder="Validity" style="flex:1;min-width:65px;margin:0;padding:6px 8px;font-size:11px;" />
+          <input id="reg_${p.id}" type="number" value="${p.regular_price}" placeholder="Reg ₦" style="width:62px;margin:0;padding:6px;font-size:11px;" />
+          <input id="pro_${p.id}" type="number" value="${p.pro_price}" placeholder="Pro ₦" style="width:62px;margin:0;padding:6px;font-size:11px;" />
+          <button type="button" onclick="savePlanPrice('${p.id}')" style="padding:6px 10px;border-radius:8px;background:#10b981;border:none;color:#041017;font-size:11px;font-weight:800;">Save</button>
+        </div>
+      </div>`
+    )
+    .join('');
+}
+
+// Polish Admin labels (DataStation instead of CK) & inject Network Filter bar
+setInterval(() => {
+  const modal = document.getElementById('adminModal');
+  if (!modal || modal.classList.contains('hidden')) return;
+
+  // Replace old "Keep in CK" text with "Keep in DataStation"
+  modal.querySelectorAll('span, p').forEach((el) => {
+    if (el.children.length === 0 && el.textContent.includes('Keep in CK')) {
+      el.textContent = 'User Wallets + Vaults (Keep in DataStation):';
+    }
+  });
+
+  // Update Add Plan placeholders to match DataStation
+  const npCat = document.getElementById('npCat');
+  const npCode = document.getElementById('npCode');
+  if (npCat && npCat.placeholder.includes('SME')) {
+    npCat.placeholder = 'Tab (Hot Deals / Daily / Weekly / Monthly)';
+  }
+  if (npCode && npCode.placeholder.includes('CK')) {
+    npCode.placeholder = 'DataStation Plan ID (e.g. 423)';
+  }
+
+  // Inject Network Filter Tabs above #admPlansList
+  const listEl = document.getElementById('admPlansList');
+  if (listEl && !document.getElementById('admPlanFilterBar')) {
+    const bar = document.createElement('div');
+    bar.id = 'admPlanFilterBar';
+    bar.style.cssText = 'display:flex;gap:5px;margin:10px 0 8px;';
+    bar.innerHTML = ['MTN', 'Airtel', 'Glo', '9mobile', 'ALL']
+      .map(
+        (n) =>
+          `<button type="button" onclick="setAdmPlanFilter('${n}')" class="adm-net-tab" data-net="${n}" style="flex:1;padding:7px 2px;border-radius:9px;font-size:10.5px;font-weight:800;border:1px solid ${
+            n === admPlanFilterNet ? '#10b981' : 'rgba(255,255,255,0.12)'
+          };background:${
+            n === admPlanFilterNet ? '#10b981' : 'rgba(255,255,255,0.06)'
+          };color:${n === admPlanFilterNet ? '#041017' : '#cbd5e1'};">${n}</button>`
+      )
+      .join('');
+    listEl.before(bar);
+  }
+}, 600);
+
+const _origOpenAdmin_P32 = window.openAdminModal;
+window.openAdminModal = async () => {
+  if (_origOpenAdmin_P32) await _origOpenAdmin_P32();
+  const { data: activePlans } = await supabase
+    .from('data_plans')
+    .select('*')
+    .eq('active', true)
+    .order('regular_price', { ascending: true });
+  admAllPlansCache = activePlans || [];
+  renderFilteredAdminPlans();
+};
 
         
