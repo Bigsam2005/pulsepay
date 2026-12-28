@@ -3989,4 +3989,30 @@ setInterval(() => {
     if (proCard) proCard.remove();
   }
 }, 400);
+// =========================================================
+// PHASE 33: SAFE LOGOUT CLEANUP & INSTALL SUBTEXT POLISH
+// =========================================================
+setInterval(() => {
+  // 1. Remove duplicate Phase 12 '✕' button next to Save in Admin Plan cards
+  document.querySelectorAll('#admPlansList button').forEach((b) => {
+    if (b.textContent.trim() === '✕') b.remove();
+  });
+
+  // 2. Clean up install subtext safely (edit ONLY the text node, never innerHTML!)
+  const wrap = document.getElementById('downloadApkLoginBtn');
+  if (wrap) {
+    const p = wrap.querySelector('p');
+    if (p && p.firstChild && p.firstChild.nodeType === 3 && p.firstChild.nodeValue.includes('No warning')) {
+      p.firstChild.nodeValue = p.firstChild.nodeValue.replace(' • No warning', '');
+    }
+  }
+
+  // 3. Remove ONLY the specific #proAuthBanner card when on Login/Signup (never touch #authScreen!)
+  const authScreen = document.getElementById('authScreen');
+  if (authScreen && !authScreen.classList.contains('hidden')) {
+    const proCard = document.getElementById('proAuthBanner');
+    if (proCard) proCard.remove();
+  }
+}, 400);
+
 
