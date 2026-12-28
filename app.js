@@ -4014,5 +4014,36 @@ setInterval(() => {
     if (proCard) proCard.remove();
   }
 }, 400);
+// =========================================================
+// PHASE 34: RESTORE LOGIN/SIGNUP SUBMIT BUTTON ON LOGOUT
+// =========================================================
+setInterval(() => {
+  const authScreen = document.getElementById('authScreen');
+  if (!authScreen || authScreen.classList.contains('hidden')) return;
+
+  authScreen.querySelectorAll('div').forEach((div) => {
+    if (
+      div.textContent.includes('Wholesale rates unlocked') &&
+      !div.querySelector('input')
+    ) {
+      const btn = document.createElement('button');
+      btn.id = 'authSubmitBtn';
+      btn.type = 'submit';
+      btn.className = 'primary-btn';
+      btn.style.cssText =
+        'width:100%;padding:14px;border-radius:14px;border:none;background:linear-gradient(135deg,#06b6d4,#10b981);color:#041017;font-weight:800;font-size:15px;margin-top:8px;cursor:pointer;';
+      const isSignup =
+        document.getElementById('tabSignup')?.classList.contains('active') ||
+        !document.getElementById('signupFields')?.classList.contains('hidden');
+      btn.textContent = isSignup ? 'Create Account' : 'Log In';
+      btn.onclick = (e) => {
+        if (typeof handleAuthSubmit === 'function') handleAuthSubmit(e);
+      };
+      div.replaceWith(btn);
+    }
+  });
+}, 300);
+
+
 
 
